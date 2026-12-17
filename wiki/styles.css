@@ -353,7 +353,7 @@ body.brood-chronicle {
 .bc-check-toggle input { accent-color: #1589c2; }
 .bc-filter-input {
   background: #fcfbf7; color: #2a1f18; border: 1.5px solid #9c977c;
-  border-radius: 5px; padding: 5px 10px; font-size: 12px; min-width: 190px;
+  border-radius: 5px; padding: 5px 10px; font-size: 12px; min-width: 245px;
 }
 .bc-filter-input:focus { outline: 2px solid #1589c2; border-color: #1589c2; }
 
@@ -850,3 +850,99 @@ body.brood-chronicle.theme-teepo .bc-dropzone { background: #140f21; border-colo
 body.brood-chronicle.theme-teepo .bc-dropzone:hover { border-color: #c594f5; background: #23193b; }
 body.brood-chronicle.theme-teepo .bc-drop-sub { color: #a59dc0; }
 body.brood-chronicle.theme-teepo .bc-cli { background: #0c0814; border: 1px solid #3c3557; color: #d9c2fa; }
+
+/* ============================================================================
+   ABILITIES: Three-Layer What It Does, Properties & Per-Slot Breakdown
+   ============================================================================ */
+.bc-ab-sub {
+  font-size: 11px; color: #655849; margin-top: 2px; line-height: 1.35;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.bc-ab-quote {
+  background: #f6f2e7; border: 1px solid #d4cdb4; border-left: 4px solid #1589c2;
+  border-radius: 4px; padding: 7px 10px; font-size: 12.2px; color: #2a1f18; margin-bottom: 9px;
+}
+.bc-ab-superseded {
+  background: #fbf1d4; border: 1px solid #d9be6c; border-radius: 4px;
+  padding: 5px 9px; font-size: 11.2px; color: #785b14; margin-bottom: 9px; font-weight: 600;
+}
+.bc-ab-meta-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  background: #f6f2e7; border: 1px solid #dfd8c3; border-radius: 5px; padding: 8px 10px;
+}
+.bc-ab-mech-box {
+  margin-top: 9px; padding-top: 8px; border-top: 1px dashed #dfd8c3;
+}
+.bc-ab-mech-hd {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 11.5px; color: #3d3024; margin-bottom: 4px;
+}
+.bc-ab-mech-meta {
+  display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: #544739;
+}
+.bc-ab-mech-note {
+  margin: 6px 0 0; font-size: 11.8px; color: #4a3d30; line-height: 1.4;
+}
+.bc-kpi-row-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.bc-elem-death {
+  background: #5b2248; color: #fde8f4; border: 1px solid #8a3a6d;
+}
+.bc-field-tag {
+  display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+  background: #e5f4e8; color: #246134; border: 1px solid #a9d9b4;
+}
+.bc-diff-dot {
+  color: #d9583b; font-size: 10px; vertical-align: middle; margin-left: 3px;
+}
+
+@media (max-width: 980px) {
+  .bc-kpi-row-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+body.brood-chronicle.theme-teepo .bc-ab-sub { color: #a59dc0; }
+body.brood-chronicle.theme-teepo .bc-ab-quote {
+  background: #140f21; border-color: #3f385c; border-left-color: #c594f5; color: #ece8f6;
+}
+body.brood-chronicle.theme-teepo .bc-ab-superseded {
+  background: rgba(229, 184, 66, 0.14); border-color: rgba(229, 184, 66, 0.42); color: #f5d272;
+}
+body.brood-chronicle.theme-teepo .bc-ab-meta-grid {
+  background: #140f21; border-color: #383154;
+}
+body.brood-chronicle.theme-teepo .bc-ab-mech-box { border-top-color: #332c4d; }
+body.brood-chronicle.theme-teepo .bc-ab-mech-hd { color: #ece8f6; }
+body.brood-chronicle.theme-teepo .bc-ab-mech-meta { color: #bfb7d9; }
+body.brood-chronicle.theme-teepo .bc-ab-mech-note { color: #cdc6e3; }
+body.brood-chronicle.theme-teepo .bc-elem-death {
+  background: linear-gradient(135deg, #9b266f, #5c194a); border-color: #d94bb5; color: #ffe6f7;
+}
+body.brood-chronicle.theme-teepo .bc-field-tag {
+  background: rgba(71, 201, 124, 0.16); color: #7ae6a6; border-color: rgba(71, 201, 124, 0.4);
+}
+body.brood-chronicle.theme-teepo .bc-diff-dot { color: #e5b842; }
+
+.bc-ab-formula {
+  margin-top: 8px; padding: 7px 9px; border-radius: 5px;
+  background: #f6f2e7; border: 1px solid #d4cdb4; font-size: 11.4px; line-height: 1.45;
+  display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere;
+}
+.bc-ab-formula code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px; color: #2a1f18; background: rgba(21, 137, 194, 0.08);
+  padding: 1px 4px; border-radius: 3px;
+}
+.bc-ab-formula-live code {
+  color: #0e6493; font-weight: 700;
+}
+
+body.brood-chronicle.theme-teepo .bc-ab-formula {
+  background: #140f21; border-color: #383154; color: #dcd6ee;
+}
+body.brood-chronicle.theme-teepo .bc-ab-formula code {
+  color: #f2eefc; background: rgba(197, 148, 245, 0.14);
+}
+body.brood-chronicle.theme-teepo .bc-ab-formula-live code {
+  color: #dfbdfa;
+}

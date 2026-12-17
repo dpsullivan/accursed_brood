@@ -1,0 +1,1964 @@
+{
+  "schema_version": 1,
+  "description": "Layer 3 hardcoded PS1 MIPS battle-code mechanics for Breath of Fire III abilities. Strictly omits mutable ROM properties (cost, power, elements, targeting, usability, examinable, category, learn_tier) so randomizer mutations never contradict static notes.",
+  "formula_classes": {
+    "magic_int": "Magic Attack (INT)",
+    "breath_hp": "HP-Scaled Breath",
+    "weapon_physical": "Physical Strike",
+    "magic_heal": "Healing Magic",
+    "revive": "Revival",
+    "status_cure": "Status Cure",
+    "stat_buff": "Stat Buff",
+    "stat_debuff": "Stat Debuff",
+    "status_inflict": "Status Ailment",
+    "drain": "HP/AP Drain",
+    "steal": "Item Steal",
+    "instant_death": "Instant Death",
+    "special": "Special Routine"
+  },
+  "abilities": {
+    "absorb": {
+      "formula_class": "magic_heal",
+      "scaling": "Fixed / Power",
+      "hits": null,
+      "effects": [
+        "Restores HP"
+      ],
+      "notes": "Enemy/item-style light heal routine restoring HP based on ability power.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "accession": {
+      "formula_class": "special",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Dragon Transform"
+      ],
+      "notes": "Transforms Ryu using equipped Dragon Genes; drains AP each turn while active.",
+      "validated": true,
+      "formula": null
+    },
+    "air_raid": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Cancels target's queued action"
+      ],
+      "notes": "Acts with high turn priority; if the strike connects, cancels the target's unacted turn.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (high turn priority; cancels target turn)"
+    },
+    "astral_warp": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Guaranteed critical",
+        "Ignores DEF"
+      ],
+      "notes": "Enemy-tier warp strike that bypasses target Defense and always lands a critical hit.",
+      "validated": true,
+      "formula": "Auto-Crit (100% acc): 2 × Physical Damage + floor(DEF-ignoring Base / 4)"
+    },
+    "aura": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR (2x)",
+      "hits": "1 hit",
+      "effects": [
+        "2x physical power",
+        "High accuracy"
+      ],
+      "notes": "Deals weapon-based physical damage with a 2x power multiplier; hybrid Magic/Physical flags allow magic-sword interaction.",
+      "validated": true,
+      "formula": "Physical Damage with Attack = 2 × (PWR + Weapon) [cap 1998]; cannot crit"
+    },
+    "aura_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack whose damage scales directly with the user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 2) × Elem"
+    },
+    "backhand": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Non-lethal (leaves >= 1 HP)"
+      ],
+      "notes": "Deals normal physical damage, clamped so the target always survives with at least 1 HP. Ideal for Examine/Steal setup.",
+      "validated": true,
+      "formula": "Damage = min(Target HP - 1, Physical Damage) [always leaves >= 1 HP]"
+    },
+    "bad_back": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Flavor / No effect"
+      ],
+      "notes": "Enemy comedic idle action that wastes the user's turn with no combat effect.",
+      "validated": true,
+      "formula": null
+    },
+    "barrier": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises Magic Defense"
+      ],
+      "notes": "Halves incoming magical damage for the target while active.",
+      "validated": true,
+      "formula": "Incoming Magic Damage × 0.5"
+    },
+    "benediction": {
+      "formula_class": "revive",
+      "scaling": "Fixed",
+      "hits": null,
+      "effects": [
+        "Revives KO'd allies",
+        "User HP to 1 (on success/cast)"
+      ],
+      "notes": "Attempts to revive all fallen party members at full HP; carries a risk of failing or leaving the caster at 1 HP.",
+      "validated": true,
+      "formula": null
+    },
+    "berserk": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Boosts PWR",
+        "Auto-KO after 3 turns"
+      ],
+      "notes": "Maximizes user's physical offense and forces uncontrolled attacks for 3 turns, after which the user dies.",
+      "validated": true,
+      "formula": null
+    },
+    "blind": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Inflicts Blind"
+      ],
+      "notes": "Standard physical strike with a chance to inflict Blindness on hit.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "blitz": {
+      "formula_class": "weapon_physical",
+      "scaling": "User HP Lost",
+      "hits": "1 hit",
+      "effects": [
+        "Consumes 50% current HP"
+      ],
+      "notes": "Sacrifices half of the user's current HP to deal physical damage equal to the HP spent across targets.",
+      "validated": true,
+      "formula": "Consumes floor(User HP / 2); 3-hit HP-scaled physical barrage vs. all enemies"
+    },
+    "blizzard": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "High-tier offensive spell; scales with caster INT against target Magic Defense.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "blunt": {
+      "formula_class": "stat_debuff",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Lowers PWR"
+      ],
+      "notes": "Applies a PWR debuff doubled from the signed ROM power; caps at -50%.",
+      "validated": true,
+      "formula": "PWR += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "bone_dance": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Dispels buffs"
+      ],
+      "notes": "Removes active support stat buffs from targets.",
+      "validated": true,
+      "formula": null
+    },
+    "bone_dart": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Inflicts Confuse"
+      ],
+      "notes": "Physical attack that carries a chance to inflict Confusion.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "bonebreak": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Turn-interval boost"
+      ],
+      "notes": "Ryu's signature technique; damage output scales cleanly when used at fixed turn intervals.",
+      "validated": true,
+      "formula": "2 × Physical Damage with Target DEF = 0 (ignores evasion)"
+    },
+    "burn": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Light magical attack scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "celerity": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises all stats (time-gated)"
+      ],
+      "notes": "Raises user's stats significantly when used at the proper in-game clock interval.",
+      "validated": true,
+      "formula": "All Stats += (2 × Power)% (bypasses +100% cap up to +200% if cast after normal buffs)",
+      "formula_eval": "celerity"
+    },
+    "charge": {
+      "formula_class": "weapon_physical",
+      "scaling": "User DEF",
+      "hits": "1 hit",
+      "effects": [
+        "Damage scales with DEF"
+      ],
+      "notes": "Physical tackle whose damage formula substitutes the user's Defense stat in place of Power.",
+      "validated": true,
+      "formula": "Physical Damage with Attack = Base ATK + Current DEF; Acc = min(100, floor(AGL / 2) + 30)"
+    },
+    "charm": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Boosts item drop rate"
+      ],
+      "notes": "Increases the probability of the target dropping its item after defeat.",
+      "validated": true,
+      "formula": null
+    },
+    "chill": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Lowers AGL"
+      ],
+      "notes": "Deals magical damage and applies an AGL debuff using the ability's signed power modifier.",
+      "validated": true,
+      "formula": "Magic INT damage + AGL mod += (2 × Power)% (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "chlorine": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Inflicts Poison"
+      ],
+      "notes": "Physical strike with a chance to poison the target.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "combustion": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Dragon AoE spell"
+      ],
+      "notes": "Dragon-form offensive spell dealing multi-target magical damage.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "confuse": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Confuse"
+      ],
+      "notes": "Attempts to inflict Confusion, causing targets to act erratically or attack allies.",
+      "validated": true,
+      "formula": null
+    },
+    "corona": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic attack"
+      ],
+      "notes": "Enemy AoE magical attack scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "counter": {
+      "formula_class": "special",
+      "scaling": "Weapon + PWR",
+      "hits": null,
+      "effects": [
+        "Auto-counter stance"
+      ],
+      "notes": "Puts user in a counterattack stance for the turn, striking back when hit physically.",
+      "validated": true,
+      "formula": null
+    },
+    "cure": {
+      "formula_class": "magic_heal",
+      "scaling": "INT / Power",
+      "hits": null,
+      "effects": [
+        "Restores HP",
+        "Cures all status ailments"
+      ],
+      "notes": "Fully heals HP and clears negative status conditions on a single ally (cannot revive KO).",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "cyclone": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell",
+        "Combo starter"
+      ],
+      "notes": "Offensive spell scaling with INT; can chain into Simoon/Sirocco spell combos in battle.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "death": {
+      "formula_class": "instant_death",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Instant KO"
+      ],
+      "notes": "Attempts to kill one target outright; blocked by Death resistance/immunity.",
+      "validated": true,
+      "formula": null
+    },
+    "demonbane": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Bonus damage vs demons/undead"
+      ],
+      "notes": "Physical strike dealing amplified damage against demonic/fiend enemy families.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Demon bonus (ATK = PWR + Weapon, cap 999)"
+    },
+    "depress": {
+      "formula_class": "special",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Drains target AP"
+      ],
+      "notes": "Reduces targets' current AP in battle.",
+      "validated": true,
+      "formula": null
+    },
+    "devour": {
+      "formula_class": "drain",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Drains HP"
+      ],
+      "notes": "Physical bite attack that restores user HP equal to damage dealt.",
+      "validated": true,
+      "formula": "Physical Damage; User HP += Damage dealt"
+    },
+    "disembowel": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "High critical",
+        "Reduces Max HP"
+      ],
+      "notes": "Critical physical strike that temporarily lowers the target's Max HP (cannot kill bosses instantly).",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × High-Crit (lowers target Max HP)"
+    },
+    "divinebreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack whose damage scales with the user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "doom_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Heavy Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 2) × Elem"
+    },
+    "double_blow": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "2 hits",
+      "effects": [
+        "2 physical strikes"
+      ],
+      "notes": "Executes two consecutive basic physical attacks against the target.",
+      "validated": true,
+      "formula": "2 × Physical Damage"
+    },
+    "douse": {
+      "formula_class": "status_inflict",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Lowers target Fire resistance"
+      ],
+      "notes": "Soaks the target, increasing vulnerability to Fire attacks by 1 resistance tier.",
+      "validated": true,
+      "formula": null
+    },
+    "dragonbreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with the user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "drain": {
+      "formula_class": "drain",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Steals HP"
+      ],
+      "notes": "Drains HP from the target and transfers it to the caster.",
+      "validated": true,
+      "formula": "Magic INT damage; User HP += Damage dealt"
+    },
+    "dream_breath": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Sleep"
+      ],
+      "notes": "Breath skill attempting to put all targets to sleep.",
+      "validated": true,
+      "formula": null
+    },
+    "ebonfire": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Non-elemental magic"
+      ],
+      "notes": "Non-elemental magical blast bypassing standard elemental resistances.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "enlighten": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises user INT"
+      ],
+      "notes": "Increases the user's INT for the battle; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "INT += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "evil_eye": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Paralysis"
+      ],
+      "notes": "Attempts to paralyze a single target, preventing actions until cured or battle ends.",
+      "validated": true,
+      "formula": null
+    },
+    "feign_swing": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "No damage (practice swing)"
+      ],
+      "notes": "Performs a harmless practice swing; used by Masters or to pass turns safely.",
+      "validated": true,
+      "formula": null
+    },
+    "fire_whip": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Heavy enemy magical attack scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "fireblast": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell",
+        "Combo participant"
+      ],
+      "notes": "Mid-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "firebreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Breath attack whose damage scales with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "flame_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "flame_claw": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Dragon claw strike"
+      ],
+      "notes": "Dragon-form physical claw attack scaling with PWR.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "flame_strike": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Elemental physical strike"
+      ],
+      "notes": "Weapon attack imbued with the ability's elemental property.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "flare": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell",
+        "Combo starter"
+      ],
+      "notes": "Base-tier offensive spell scaling with caster INT; pairs with Cyclone in combos.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "flying_kick": {
+      "formula_class": "weapon_physical",
+      "scaling": "User AGL",
+      "hits": "1 hit",
+      "effects": [
+        "Damage scales with AGL"
+      ],
+      "notes": "Physical kick whose damage scales with the user's Agility instead of PWR.",
+      "validated": true,
+      "formula": "Physical Damage with Attack = Base ATK + Current AGL; Acc = min(100, floor(AGL / 2) + 30)"
+    },
+    "focus": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Stacks PWR buff (up to 2x)"
+      ],
+      "notes": "Increases user's PWR by +50% per cast, stacking up to 2x base PWR for subsequent attacks.",
+      "validated": true,
+      "formula": "Attack × (1 + 0.5 × stacks), up to 2× (independent of +100% buff cap)"
+    },
+    "foretell": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Displays battle hint"
+      ],
+      "notes": "Reveals an appraisal of the battle's difficulty/outcome.",
+      "validated": true,
+      "formula": null
+    },
+    "frost": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Base-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "frost_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "frost_claw": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Dragon claw strike"
+      ],
+      "notes": "Dragon-form physical claw attack scaling with PWR.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "frost_strike": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Elemental physical strike",
+        "Inflicts Sleep"
+      ],
+      "notes": "Imbued physical strike with a chance to put the target to sleep.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "gaea_sbreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Heavy Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 2) × Elem"
+    },
+    "gambit": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "High critical / Lower accuracy"
+      ],
+      "notes": "High-risk physical swing with reduced accuracy that guarantees a critical hit if it connects.",
+      "validated": true,
+      "formula": "Reduced acc; on hit: Auto-Crit (2 × Physical Damage + floor(DEF-ignoring Base / 4))"
+    },
+    "geo_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "giant_growth": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Multi-target physical strike"
+      ],
+      "notes": "Sweeping physical attack hitting all enemy targets.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "gloom": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Turns target Undead"
+      ],
+      "notes": "Applies Undead status to the target, making healing spells damage them and Kyrie lethal.",
+      "validated": true,
+      "formula": null
+    },
+    "head_cracker": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled attack (crash-prone)"
+      ],
+      "notes": "Unfinished/banned enemy skill on Accursed Brood's crash blacklist; replaced in monster tables.",
+      "validated": true,
+      "formula": null
+    },
+    "heal": {
+      "formula_class": "magic_heal",
+      "scaling": "INT + Power",
+      "hits": null,
+      "effects": [
+        "Restores HP"
+      ],
+      "notes": "Basic healing spell scaling gently with caster INT and base ability power.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "healing_herb": {
+      "formula_class": "magic_heal",
+      "scaling": "Fixed / Power",
+      "hits": null,
+      "effects": [
+        "Restores HP"
+      ],
+      "notes": "Item-equivalent healing routine.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "holocaust": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled attack"
+      ],
+      "notes": "Enemy breath-formula attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "holy_strike": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Elemental physical strike"
+      ],
+      "notes": "Physical weapon strike imbued with the ability's elemental property.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "howling": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Confuse"
+      ],
+      "notes": "Sound-based enemy attack with a chance to confuse targets.",
+      "validated": true,
+      "formula": null
+    },
+    "hurricane": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 2) × Elem"
+    },
+    "hypnotize": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Confuse"
+      ],
+      "notes": "Attempts to confuse a single target.",
+      "validated": true,
+      "formula": null
+    },
+    "iceblast": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Mid-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "icebreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "identify": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Reveals enemy stats & drops"
+      ],
+      "notes": "Displays the target enemy's HP, weaknesses, and item info.",
+      "validated": true,
+      "formula": null
+    },
+    "inferno": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "High-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "influence": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Taunts / Forces focus"
+      ],
+      "notes": "Draws enemy aggro onto the caster.",
+      "validated": true,
+      "formula": null
+    },
+    "intimidate": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Stuns / Skips target turn"
+      ],
+      "notes": "Cancels the target's turn if it connects.",
+      "validated": true,
+      "formula": null
+    },
+    "jolt": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Base-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "jump": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR (random)",
+      "hits": "1 hit",
+      "effects": [
+        "High variance damage"
+      ],
+      "notes": "Physical leap attack with wide randomized damage variance.",
+      "validated": true,
+      "formula": "Physical Damage × {0.5, 1.0, 1.5, 2.0} (25% chance each)"
+    },
+    "kaiserbreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled ultimate breath"
+      ],
+      "notes": "Kaiser Dragon's signature breath scaling strongly with current HP.",
+      "validated": true,
+      "formula": "Damage = Current HP (ignores DEF)"
+    },
+    "kyrie": {
+      "formula_class": "instant_death",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Instant-kills Undead"
+      ],
+      "notes": "Destroys Undead-flagged enemies (including targets afflicted with Gloom).",
+      "validated": true,
+      "formula": null
+    },
+    "last_resort": {
+      "formula_class": "stat_buff",
+      "scaling": "User DEF -> PWR",
+      "hits": null,
+      "effects": [
+        "Adds DEF to PWR",
+        "Sets DEF to 0"
+      ],
+      "notes": "Transfers the user's current Defense directly into Power, dropping Defense to 0.",
+      "validated": true,
+      "formula": "PWR += Current DEF; DEF = 0"
+    },
+    "lavaburst": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "leech_power": {
+      "formula_class": "drain",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Steals AP"
+      ],
+      "notes": "Drains AP from the target and adds it to the caster.",
+      "validated": true,
+      "formula": "Magic INT AP drain; User AP += AP drained"
+    },
+    "lightning": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Mid-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "magic_ball": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Single-target offensive magic attack scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "magic_belt": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises PWR"
+      ],
+      "notes": "Raises target PWR; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "PWR += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "magicshuffle": {
+      "formula_class": "special",
+      "scaling": "INT",
+      "hits": null,
+      "effects": [
+        "Casts random spell"
+      ],
+      "notes": "Randomly selects and casts a magic spell from a preset pool.",
+      "validated": true,
+      "formula": null
+    },
+    "magma_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 2) × Elem"
+    },
+    "meditation": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Stacks INT buff (up to 2x)"
+      ],
+      "notes": "Increases user's INT by +50% per cast, stacking up to 2x base INT.",
+      "validated": true,
+      "formula": "INT × (1 + 0.5 × stacks), up to 2× (independent of +100% buff cap)"
+    },
+    "meteorstrike": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled Dragon finisher"
+      ],
+      "notes": "Behemoth/Dragon heavy attack whose damage scales with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 2) - Target DEF"
+    },
+    "might": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises PWR"
+      ],
+      "notes": "Increases target PWR; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "PWR += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "mighty_chop": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Ignores DEF"
+      ],
+      "notes": "Enemy-tier piercing chop that bypasses target Defense.",
+      "validated": true,
+      "formula": "floor(Physical Damage / 4) with Target DEF = 0"
+    },
+    "mind_flay": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Lowers INT"
+      ],
+      "notes": "Physical strike that also applies an INT debuff doubled from the signed ROM power (caps at -50%).",
+      "validated": true,
+      "formula": "Physical damage + INT += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "mind_sword": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "INT-based sword strike"
+      ],
+      "notes": "Deals non-elemental magical damage calculated from the user's INT.",
+      "validated": true,
+      "formula": "Physical Damage formula using Caster INT in place of Attack vs. Target DEF"
+    },
+    "mind_s_eye": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises Hit % / Crit"
+      ],
+      "notes": "Temporarily boosts the user's physical accuracy and critical hit rate.",
+      "validated": true,
+      "formula": null
+    },
+    "molasses": {
+      "formula_class": "stat_debuff",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Lowers AGL"
+      ],
+      "notes": "Applies an AGL debuff doubled from the signed ROM power; caps at -50%.",
+      "validated": true,
+      "formula": "AGL += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "monopolize": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Redirects all EXP to user"
+      ],
+      "notes": "Funnel status: when the battle ends, the user receives all party EXP.",
+      "validated": true,
+      "formula": null
+    },
+    "multistrike": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1-3 hits (random)",
+      "effects": [
+        "50% damage per hit"
+      ],
+      "notes": "Strikes 1 to 3 times at half normal attack damage per hit.",
+      "validated": true,
+      "formula": "(1 to 3 hits) × floor(Physical Damage × 0.5)"
+    },
+    "myollnir": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "High-tier single-target offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "nue_stomp": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR (random)",
+      "hits": "1 hit",
+      "effects": [
+        "Random damage (crash-prone)"
+      ],
+      "notes": "Unfinished/banned skill on Accursed Brood's crash blacklist; replaced in monster/learn tables.",
+      "validated": true,
+      "formula": "Physical Damage × {0.5, 1.0, 1.5, 2.0} (25% chance each)"
+    },
+    "ovum": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Egg status"
+      ],
+      "notes": "Attempts to transform the target into a helpless egg.",
+      "validated": true,
+      "formula": null
+    },
+    "pilfer": {
+      "formula_class": "steal",
+      "scaling": "AGL / Steal Rate",
+      "hits": null,
+      "effects": [
+        "Steals held item"
+      ],
+      "notes": "Attempts to steal the target monster's steal slot item.",
+      "validated": true,
+      "formula": null
+    },
+    "pollen": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Blind"
+      ],
+      "notes": "Releases status pollen attempting to blind all targets.",
+      "validated": true,
+      "formula": null
+    },
+    "protect": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises DEF"
+      ],
+      "notes": "Applies a multiplicative DEF buff; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "DEF += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "purify": {
+      "formula_class": "status_cure",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Cures Poison"
+      ],
+      "notes": "Removes Poison from the target in battle or on the field.",
+      "validated": true,
+      "formula": null
+    },
+    "pyrokinesis": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Garr's innate offensive magic scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "quake": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Seismic offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "ragnarok": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Non-elemental magic"
+      ],
+      "notes": "Non-elemental comet barrage scaling strongly with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "raise_dead": {
+      "formula_class": "revive",
+      "scaling": "Fixed",
+      "hits": null,
+      "effects": [
+        "Chance to revive KO (~50%)"
+      ],
+      "notes": "Attempts to revive a fallen ally with partial HP; can miss.",
+      "validated": true,
+      "formula": null
+    },
+    "recall": {
+      "formula_class": "special",
+      "scaling": "INT",
+      "hits": null,
+      "effects": [
+        "Casts random spell"
+      ],
+      "notes": "Casts a randomly chosen magic spell from a preset list.",
+      "validated": true,
+      "formula": null
+    },
+    "rejuvenate": {
+      "formula_class": "magic_heal",
+      "scaling": "INT + Power",
+      "hits": null,
+      "effects": [
+        "Restores HP"
+      ],
+      "notes": "Mid-tier single-target healing spell scaling with INT and ability power.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "remedy": {
+      "formula_class": "status_cure",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Cures all status ailments"
+      ],
+      "notes": "Clears Poison, Blind, Silence, Confuse, Sleep, Paralysis, and Egg.",
+      "validated": true,
+      "formula": null
+    },
+    "resist": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "1-turn invulnerability"
+      ],
+      "notes": "Grants complete immunity to attacks for one turn (high AP/cooldown quirk).",
+      "validated": true,
+      "formula": null
+    },
+    "rest": {
+      "formula_class": "magic_heal",
+      "scaling": "Max HP/AP %",
+      "hits": null,
+      "effects": [
+        "Restores small HP & AP"
+      ],
+      "notes": "Self-recovery skill restoring a small fraction of HP and AP.",
+      "validated": true,
+      "formula": null
+    },
+    "restore": {
+      "formula_class": "magic_heal",
+      "scaling": "INT + Power",
+      "hits": null,
+      "effects": [
+        "Restores heavy HP"
+      ],
+      "notes": "High-tier single-target healing spell scaling with INT and ability power.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "resurrect": {
+      "formula_class": "revive",
+      "scaling": "Fixed",
+      "hits": null,
+      "effects": [
+        "Guaranteed KO revive (full HP)"
+      ],
+      "notes": "Reliably revives a fallen ally with full HP.",
+      "validated": true,
+      "formula": null
+    },
+    "risky_blow": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "High critical / Lower accuracy"
+      ],
+      "notes": "Low-accuracy physical attack that always lands a critical hit when it connects.",
+      "validated": true,
+      "formula": "Reduced acc; on hit: Auto-Crit (2 × Physical Damage + floor(DEF-ignoring Base / 4))"
+    },
+    "rottenbreath": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Flees battle / dungeon"
+      ],
+      "notes": "Unusable/enemy escape routine.",
+      "validated": true,
+      "formula": null
+    },
+    "sacrifice": {
+      "formula_class": "special",
+      "scaling": "Fixed",
+      "hits": null,
+      "effects": [
+        "Fatal blow / User KO"
+      ],
+      "notes": "Attempts to inflict fatal damage on the target while killing the caster.",
+      "validated": true,
+      "formula": null
+    },
+    "sanctuary": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Dispels all buffs/debuffs (both sides)"
+      ],
+      "notes": "Clears all active stat buffs, debuffs, and magical barriers from every combatant.",
+      "validated": true,
+      "formula": null
+    },
+    "shadowbreath": {
+      "formula_class": "instant_death",
+      "scaling": "User HP / Accuracy",
+      "hits": "1 hit",
+      "effects": [
+        "AoE Instant Death"
+      ],
+      "notes": "Dragon breath attempting to inflict instant death across all targets.",
+      "validated": true,
+      "formula": null
+    },
+    "shadowwalk": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Guaranteed critical",
+        "Ignores DEF"
+      ],
+      "notes": "Bypasses target Defense completely and always scores a critical hit.",
+      "validated": true,
+      "formula": "Auto-Crit (100% acc): 2 × Physical Damage + floor(DEF-ignoring Base / 4)"
+    },
+    "shield": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises DEF"
+      ],
+      "notes": "Party-wide DEF buff; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "DEF += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "shining_claw": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Dragon claw strike"
+      ],
+      "notes": "Dragon-form physical claw attack scaling with PWR.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "silence": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Silence"
+      ],
+      "notes": "Attempts to seal magic-flagged abilities for affected targets.",
+      "validated": true,
+      "formula": null
+    },
+    "simoon": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Combo spell"
+      ],
+      "notes": "Dual-element offensive magic scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "sirocco": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Combo spell"
+      ],
+      "notes": "High-tier dual-element offensive magic scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "sleep": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Sleep"
+      ],
+      "notes": "Attempts to put targets to sleep; woken by physical hits.",
+      "validated": true,
+      "formula": null
+    },
+    "slow": {
+      "formula_class": "stat_debuff",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Lowers AGL"
+      ],
+      "notes": "Applies an AGL debuff doubled from the signed ROM power; caps at -50% (1 cast in vanilla).",
+      "validated": true,
+      "formula": "AGL += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "snap": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Lowers DEF"
+      ],
+      "notes": "Physical strike that also applies a DEF debuff doubled from the signed ROM power (caps at -50%).",
+      "validated": true,
+      "formula": "Physical damage + DEF += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "snooze": {
+      "formula_class": "magic_heal",
+      "scaling": "Max HP/AP %",
+      "hits": null,
+      "effects": [
+        "Restores small HP & AP"
+      ],
+      "notes": "Enemy self-recovery action restoring a small amount of HP and AP.",
+      "validated": true,
+      "formula": null
+    },
+    "speed": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises AGL"
+      ],
+      "notes": "Increases target AGL; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "AGL += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "spirit_blast": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Ignores DEF"
+      ],
+      "notes": "Piercing physical strike that ignores the target's Defense stat.",
+      "validated": true,
+      "formula": "floor(Physical Damage / 4) with Target DEF = 0"
+    },
+    "steal": {
+      "formula_class": "steal",
+      "scaling": "AGL / Steal Rate",
+      "hits": null,
+      "effects": [
+        "Steals held item"
+      ],
+      "notes": "Examine/Master counterpart to Pilfer; attempts to steal the target's held item.",
+      "validated": true,
+      "formula": null
+    },
+    "steroids": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises PWR"
+      ],
+      "notes": "Item-style PWR buff; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "PWR += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "suddendeath": {
+      "formula_class": "instant_death",
+      "scaling": "INT (accuracy)",
+      "hits": "1 hit",
+      "effects": [
+        "Instant Death (random combatant)"
+      ],
+      "notes": "Targets a random combatant on either side of the battlefield with instant death.",
+      "validated": true,
+      "formula": null
+    },
+    "super_combo": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "Up to 7 hits (timed input)",
+      "effects": [
+        "Multi-hit button input"
+      ],
+      "notes": "Executes up to 7 rapid physical strikes if the player nails the on-screen button prompts.",
+      "validated": true,
+      "formula": "Sum(1..7 timed hits) × Scaled Physical Damage per hit"
+    },
+    "syphon": {
+      "formula_class": "drain",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Steals HP"
+      ],
+      "notes": "Physical drain attack transferring dealt damage to user HP.",
+      "validated": true,
+      "formula": "Physical Damage; User HP += Damage dealt"
+    },
+    "tarbaby": {
+      "formula_class": "stat_debuff",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Lowers PWR"
+      ],
+      "notes": "Applies a PWR debuff doubled from the signed ROM power; caps at -50%.",
+      "validated": true,
+      "formula": "PWR += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "target": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR (0.5x)",
+      "hits": "1 hit",
+      "effects": [
+        "50% damage",
+        "Boosts accuracy"
+      ],
+      "notes": "Deals half physical damage while granting high hit accuracy.",
+      "validated": true,
+      "formula": "floor(Physical Damage × 0.5) [high accuracy]"
+    },
+    "tempest": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "temptation": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Confuse",
+        "Lowers stats"
+      ],
+      "notes": "Enemy charm attack inflicting Confusion and stat debuffs doubled from the signed ROM power (caps at -50%).",
+      "validated": true,
+      "formula": "Stats += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "thunder_clap": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Single-target magical attack scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "thunder_claw": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Dragon claw strike"
+      ],
+      "notes": "Dragon-form physical claw attack scaling with PWR.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "thundrbreath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Dragon breath attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "thundrstrike": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Elemental physical strike",
+        "Inflicts Paralysis"
+      ],
+      "notes": "Imbued weapon strike with a chance to paralyze the target.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    },
+    "timed_blow": {
+      "formula_class": "special",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "Damage = user HP",
+        "Reduces user HP to 1"
+      ],
+      "notes": "Deals damage based on user's HP while dropping the user to critical 1 HP.",
+      "validated": true,
+      "formula": "Damage ≈ User Current HP; drops user HP to 1"
+    },
+    "tornado": {
+      "formula_class": "special",
+      "scaling": "Fixed",
+      "hits": "Random targets",
+      "effects": [
+        "Hits both sides",
+        "Reduces HP to critical"
+      ],
+      "notes": "Sweeps random targets on both teams, potentially dropping them to near-fatal HP.",
+      "validated": true,
+      "formula": null
+    },
+    "transfer": {
+      "formula_class": "special",
+      "scaling": "User AP",
+      "hits": null,
+      "effects": [
+        "Transfers AP to ally"
+      ],
+      "notes": "Gifts AP from the caster to a single ally.",
+      "validated": true,
+      "formula": "Ally AP += Power (from caster AP)"
+    },
+    "triple_blow": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "3 hits",
+      "effects": [
+        "3 physical strikes"
+      ],
+      "notes": "Executes three consecutive physical strikes against one target.",
+      "validated": true,
+      "formula": "3 × Physical Damage"
+    },
+    "trump": {
+      "formula_class": "special",
+      "scaling": "INT",
+      "hits": null,
+      "effects": [
+        "Usable at 0 AP",
+        "Random spell"
+      ],
+      "notes": "Can be activated even when the user has 0 AP remaining, casting a random spell.",
+      "validated": true,
+      "formula": null
+    },
+    "tsunami": {
+      "formula_class": "special",
+      "scaling": "Target Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "Halves current HP"
+      ],
+      "notes": "Reduces targets' current HP by 50% (resisted/blocked by bosses and Status immunity).",
+      "validated": true,
+      "formula": "Damage = floor(Target Current HP / 2) [blocked by Status immunity / bosses]"
+    },
+    "typhoon": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Mid-tier offensive spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "unmotivate": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Flavor / No effect"
+      ],
+      "notes": "Enemy demoralize action with no direct damage.",
+      "validated": true,
+      "formula": null
+    },
+    "utmostattack": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Multi-elemental attack"
+      ],
+      "notes": "Boss ultimate spell carrying multiple elemental flags simultaneously.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "venom": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled attack"
+      ],
+      "notes": "Enemy breath-formula attack scaling with user's current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) × Elem"
+    },
+    "venom_breath": {
+      "formula_class": "status_inflict",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Inflicts Poison"
+      ],
+      "notes": "Exhales toxic breath attempting to poison all targets.",
+      "validated": true,
+      "formula": null
+    },
+    "vigor": {
+      "formula_class": "magic_heal",
+      "scaling": "INT + Power",
+      "hits": null,
+      "effects": [
+        "Restores heavy HP"
+      ],
+      "notes": "Top-tier party-wide healing spell scaling with INT and ability power.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "vitalize": {
+      "formula_class": "magic_heal",
+      "scaling": "INT + Power",
+      "hits": null,
+      "effects": [
+        "Restores medium HP"
+      ],
+      "notes": "Mid-tier party-wide healing spell scaling with INT and ability power.",
+      "validated": true,
+      "formula": "HP = floor((100 + INT) × Power / 100) × Holy Affinity",
+      "formula_eval": "magic_heal"
+    },
+    "wall_of_fire": {
+      "formula_class": "magic_int",
+      "scaling": "INT",
+      "hits": "1 hit",
+      "effects": [
+        "Magic spell"
+      ],
+      "notes": "Single-target offensive magic spell scaling with caster INT.",
+      "validated": true,
+      "formula": "Base = Power + floor(INT × Power / 100); Final = floor(Base × (100 - min(Target INT, 250) / 5) / 100) × Elem",
+      "formula_eval": "magic_int"
+    },
+    "war_shout": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises PWR"
+      ],
+      "notes": "Party-wide PWR buff; stacks up to +100% (doubled from ROM power).",
+      "validated": true,
+      "formula": "PWR += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "wardoflight": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Raises DEF",
+        "Grants Counter stance"
+      ],
+      "notes": "Raises user DEF (doubled from ROM power, up to +100%) and activates automatic counterattacks.",
+      "validated": true,
+      "formula": "DEF += (2 × Power)% per cast (caps at +100%)",
+      "formula_eval": "stat_buff"
+    },
+    "watch_enemy": {
+      "formula_class": "special",
+      "scaling": "None",
+      "hits": null,
+      "effects": [
+        "Flavor / No effect"
+      ],
+      "notes": "Enemy idle action observing the party.",
+      "validated": true,
+      "formula": null
+    },
+    "weaken": {
+      "formula_class": "stat_debuff",
+      "scaling": "INT (accuracy)",
+      "hits": null,
+      "effects": [
+        "Lowers DEF"
+      ],
+      "notes": "Applies a DEF debuff doubled from the signed ROM power; caps at -50%.",
+      "validated": true,
+      "formula": "DEF += (2 × Power)% per cast (caps at -50%)",
+      "formula_eval": "stat_debuff"
+    },
+    "weretiger": {
+      "formula_class": "stat_buff",
+      "scaling": "None / Fixed",
+      "hits": null,
+      "effects": [
+        "Rei transformation",
+        "Boosts PWR/AGL (berserk risk)"
+      ],
+      "notes": "Rei's innate transformation boosting offense and speed while gradually losing control.",
+      "validated": true,
+      "formula": null
+    },
+    "whelp_breath": {
+      "formula_class": "breath_hp",
+      "scaling": "User Current HP",
+      "hits": "1 hit",
+      "effects": [
+        "HP-scaled breath"
+      ],
+      "notes": "Basic Whelp Dragon breath scaling with current HP.",
+      "validated": true,
+      "formula": "Damage = floor(Current HP / 3) - Target DEF"
+    },
+    "wind_strike": {
+      "formula_class": "weapon_physical",
+      "scaling": "Weapon + PWR",
+      "hits": "1 hit",
+      "effects": [
+        "Elemental physical strike"
+      ],
+      "notes": "Physical weapon strike imbued with the ability's elemental property.",
+      "validated": true,
+      "formula": "Damage = (Attack - Target DEF) × Variance × Elem (ATK = PWR + Weapon, cap 999)"
+    }
+  }
+}

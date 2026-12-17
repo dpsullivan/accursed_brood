@@ -16,10 +16,12 @@ import os
 import struct
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from randomtools.psx_file_extractor import FileManager
 from randomtools.utils import md5hash
+
+from .bof3_text import extract_first_emi_help_strings
 
 # Verified identical across US BOF3 v1.0 ("Vodka Shot") and v1.1 ("Ginseng")
 START_BASE_STATS_OFFSET = 0x72914
@@ -99,6 +101,24 @@ def extract_core_emis(rom_path: Path) -> Tuple[bytes, bytes, bytes]:
                 Path(start_path).read_bytes(),
                 Path(status_path).read_bytes(),
             )
+        finally:
+            os.chdir(prev_cwd)
+
+
+def extract_first_emi(rom_path: Path) -> bytes:
+    """Read-only extraction of ``BIN/ETC/FIRST.EMI`` from disc image."""
+    abs_rom = str(rom_path.resolve())
+    prev_cwd = os.getcwd()
+    with tempfile.TemporaryDirectory(prefix="accursed_brood_first_") as tmpdir:
+        try:
+            os.chdir(tmpdir)
+            fm = FileManager(abs_rom, os.path.join(tmpdir, "root"))
+            first_path = fm.export_file(
+                os.path.join("BIN", "ETC", "FIRST.EMI"), os.path.join(tmpdir, "FIRST.EMI")
+            )
+            if not first_path:
+                raise RuntimeError("Failed to export BIN/ETC/FIRST.EMI from disc image.")
+            return Path(first_path).read_bytes()
         finally:
             os.chdir(prev_cwd)
 
@@ -188,24 +208,52 @@ def parse_levels(game_blob: bytes) -> Dict[int, List[Dict]]:
     return by_char
 
 
-def parse_abilities(game_blob: bytes) -> List[Dict]:
+def _signed_int8(val: int) -> int:
+    return val - 0x100 if val >= 0x80 else val
+
+
+def parse_abilities(
+    game_blob: bytes,
+    help_strings: Optional[Mapping[int, str]] = None,
+) -> List[Dict]:
     abilities = []
+    help_map = help_strings or {}
     for idx in range(GAME_ABILITY_COUNT):
         off = GAME_ABILITY_OFFSET + idx * GAME_ABILITY_SIZE
         chunk = game_blob[off : off + GAME_ABILITY_SIZE]
         name = decode_bof3_str(chunk[0:12])
-        misc, skill_type, cost, power, element, unk2 = struct.unpack_from("<6B", chunk, 12)
+        misc, skill_type, cost, power_raw, element, unk2, unk3 = struct.unpack_from(
+            "<6BH", chunk, 12
+        )
+        power = _signed_int8(power_raw)
+        desc_idx = unk3 & 0x0FFF
         abilities.append(
             {
                 "index": idx,
                 "name": name,
+                "misc": misc,
+                "usable_menu": bool(misc & 0x01),
+                "usable_battle": bool(misc & 0x02),
+                "target_all": bool(misc & 0x10),
+                "default_target_enemy": bool(misc & 0x20),
+                "target_selectable": bool(misc & 0x40),
+                "target_both": bool(misc & 0x80),
+                "skill_type_raw": skill_type,
                 "skill_type": skill_type & 0x03,
                 "skill_type_name": SKILL_TYPES[skill_type & 0x03],
+                "learn_tier_code": skill_type >> 4,
                 "cost": cost,
                 "power": power,
+                "power_raw": power_raw,
                 "element": element,
+                "unknown2": unk2,
+                "death": bool(unk2 & 0x01),
                 "examinable": bool(unk2 & 0x02),
-                "default_target_enemy": bool(misc & 0x20),
+                "is_magic": bool(unk2 & 0x04),
+                "is_physical": bool(unk2 & 0x08),
+                "unknown3": unk3,
+                "description_id": f"0x{unk3:04X}",
+                "description": help_map.get(desc_idx) if unk3 else None,
             }
         )
     return abilities
@@ -279,12 +327,21 @@ def main() -> None:
     print(f"MD5: {digest} -> {KNOWN_MD5S.get(digest, 'UNKNOWN')}")
 
     game_blob, start_blob, status_blob = extract_core_emis(args.rom)
+    help_strings: Dict[int, str] = {}
+    first_meta: Dict[str, object] = {}
+    if args.abilities:
+        try:
+            first_blob = extract_first_emi(args.rom)
+            help_strings, first_meta = extract_first_emi_help_strings(first_blob)
+        except Exception as exc:
+            first_meta = {"found": False, "status": f"error: {exc}"}
+
     start_chars = parse_base_stats(start_blob, START_BASE_STATS_OFFSET)
     status_chars = parse_base_stats(status_blob, STATUS_BASE_STATS_OFFSET)
     print(f"START.EMI vs STATUS.EMI identical: {start_chars == status_chars}\n")
 
     levels = parse_levels(game_blob)
-    abilities = parse_abilities(game_blob)
+    abilities = parse_abilities(game_blob, help_strings=help_strings)
     ab_by_id = {a["index"]: a for a in abilities}
 
     print("=== CHARACTERS & EARLY GROWTH ROWS ===")
@@ -364,13 +421,28 @@ def main() -> None:
             )
 
     if args.abilities:
-        print("=== ABILITIES ===")
+        print(f"=== ABILITIES (FIRST.EMI: {first_meta}) ===")
         for ab in abilities:
             if ab["name"]:
+                flags = []
+                if ab["death"]:
+                    flags.append("Death")
+                if ab["is_magic"]:
+                    flags.append("Magic")
+                if ab["is_physical"]:
+                    flags.append("Phys")
+                if ab["usable_menu"]:
+                    flags.append("Field")
+                if ab["target_all"]:
+                    flags.append("All")
+                if ab["target_both"]:
+                    flags.append("Switch")
+                desc_txt = ab["description"] or ""
                 print(
-                    f"0x{ab['index']:02X} {ab['name']:14} type={ab['skill_type']}({ab['skill_type_name']:7}) "
-                    f"ex={int(ab['examinable'])} cost={ab['cost']:2d} pwr={ab['power']:3d} "
-                    f"elem=0x{ab['element']:02X} enemy={int(ab['default_target_enemy'])}"
+                    f"0x{ab['index']:02X} {ab['name']:14} st=0x{ab['skill_type_raw']:02X}({ab['skill_type_name']:7},t={ab['learn_tier_code']}) "
+                    f"ex={int(ab['examinable'])} ap={ab['cost']:2d} pwr={ab['power']:4d} "
+                    f"el=0x{ab['element']:02X} m=0x{ab['misc']:02X} u2=0x{ab['unknown2']:02X} "
+                    f"u3={ab['description_id']} [{','.join(flags)}] | {desc_txt}"
                 )
 
 

@@ -80,6 +80,10 @@
       var k = normalizeKey(a.name);
       abilityByKey[k] = a;
       ensureAbilityBucket(abilitySources, k);
+      if (a.vanilla_name) {
+        var vk = normalizeKey(a.vanilla_name);
+        if (!abilityByKey[vk]) abilityByKey[vk] = a;
+      }
     });
 
     (cats.equipment || []).forEach(function (e) {
@@ -238,7 +242,43 @@
     });
 
     (cats.abilities || []).forEach(function (a) {
-      pushIfMatch(19, 'Ability', a.name, a.ap + ' AP · ' + a.category + ' · ' + a.element, '#/abilities/' + encodeURIComponent(a.id), 'abilities:' + a.id, a.name + ' ' + a.category + ' ' + a.element + ' ' + (a.merged_slots || []).join(' '));
+      var mech = a.mechanics || {};
+      var tgt = (a.targeting && a.targeting.label) || a.target || '';
+      var usab = (a.usability && a.usability.label) || '';
+      var flg = (a.flags && a.flags.decoded) ? a.flags.decoded.join(' ') : '';
+      var mechTxt = [
+        mech.formula_class || '',
+        mech.formula || '',
+        mech.scaling || '',
+        mech.hits || '',
+        (mech.effects || []).join(' '),
+        mech.notes || ''
+      ].join(' ');
+      var subParts = [a.ap + ' AP', a.category, a.element];
+      if (tgt) subParts.push(tgt);
+      if (a.description) subParts.push(a.description);
+      pushIfMatch(
+        19,
+        'Ability',
+        a.name,
+        subParts.join(' · '),
+        '#/abilities/' + encodeURIComponent(a.id),
+        'abilities:' + a.id,
+        [
+          a.name,
+          a.vanilla_name || '',
+          a.category,
+          a.element,
+          (a.elements || []).join(' '),
+          tgt,
+          usab,
+          a.learn_tier || '',
+          flg,
+          a.description || '',
+          mechTxt,
+          (a.merged_slots || []).join(' ')
+        ].join(' ')
+      );
     });
 
     (cats.equipment || []).forEach(function (e) {
@@ -387,6 +427,37 @@
     ];
   }
 
+  function buildVanillaAbilitySources(baseline) {
+    var out = {};
+    if (!baseline || !baseline.categories) return out;
+    var bcats = baseline.categories;
+    function bucket(name) {
+      var k = normalizeKey(name);
+      if (!out[k]) out[k] = { characters: [], masters: [], monsters: [] };
+      return out[k];
+    }
+    Object.keys(bcats.characters || {}).forEach(function (cid) {
+      var c = bcats.characters[cid];
+      (c.spells || []).forEach(function (sp) {
+        bucket(sp.name).characters.push({ id: cid, name: c.name, level: sp.level });
+      });
+    });
+    Object.keys(bcats.masters || {}).forEach(function (mid) {
+      var m = bcats.masters[mid];
+      (m.skills || []).forEach(function (sk) {
+        bucket(sk.name).masters.push({ id: mid, name: m.name, level: sk.level });
+      });
+    });
+    Object.keys(bcats.monsters || {}).forEach(function (slot) {
+      var mon = bcats.monsters[slot];
+      (mon.abilities || []).forEach(function (ab) {
+        if (!ab.learnable) return;
+        bucket(ab.name).monsters.push({ id: normalizeKey(mon.name), name: mon.name, slot: slot });
+      });
+    });
+    return out;
+  }
+
   function buildVanillaAbilitySignatures(baseline) {
     var sigs = {};
     if (!baseline || !baseline.categories) return sigs;
@@ -431,6 +502,7 @@
     normalizeKey: normalizeKey,
     decodeRes: decodeRes,
     buildCrossLinks: buildCrossLinks,
+    buildVanillaAbilitySources: buildVanillaAbilitySources,
     buildVanillaAbilitySignatures: buildVanillaAbilitySignatures,
     abilitySourceSignature: abilitySourceSignature,
     getItemSources: getItemSources,

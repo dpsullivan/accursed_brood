@@ -737,36 +737,36 @@
     } else if (kind === 'abilities') {
       var ab = (cats.abilities || []).find(function (x) { return x.id === id; });
       if (!ab) return '';
+      var vanAb = getVanillaAbility(ctx, ab);
       var abSrc = window.WikiData.getAbilitySources(ctx.crossLinks, ab.name);
+      var vanAbSrc = ctx.hasBaseline ? getVanillaAbilitySourceBucket(ctx, ab) : { characters: [], masters: [], monsters: [] };
+      var tgtLbl = getAbilityTargetLabel(ab);
+      var elemHtml = renderElementBadges(ab, api);
       kicker = 'UNIFIED ABILITY · ' + (ab.category || 'Skill').toUpperCase();
       title = ab.name + ' (' + ab.ap + ' AP)';
       body = (
-        '<div class="bc-drawer-areas"><strong>' + api.esc(ab.element) + '</strong> · Target: ' + api.esc(ab.target) + (ab.power ? ' · Power: ' + api.esc(ab.power) : '') + '</div>' +
-        '<div class="bc-guard-note"><strong>Merged ROM Slots:</strong> ' + ((ab.merged_slots || []).map(api.esc).join(' + ') || 'Single slot') + '</div>' +
+        '<div class="bc-drawer-areas">' +
+          elemHtml +
+          ' <span class="bc-badge-steel sm">' + api.esc(tgtLbl) + '</span>' +
+          (ab.usability && ab.usability.field ? ' <span class="bc-field-tag">Field</span>' : '') +
+          (ab.targeting && ab.targeting.switchable ? ' <span class="bc-badge-steel sm" title="Target side switchable">⇄ Switch</span>' : '') +
+          (ab.changed ? ' <span class="bc-was-tag">ROM Mutated</span>' : '') +
+        '</div>' +
+        renderAbilityWhatItDoesCard(ab, vanAb, ctx.hasBaseline, api) +
+        renderAbilityPropertiesCard(ab, vanAb, ctx.hasBaseline, api) +
         '<div class="bc-drawer-card">' +
           '<div class="bc-drawer-card-hd"><span>CHARACTERS BY LEVEL-UP (' + abSrc.characters.length + ')</span></div>' +
-          (abSrc.characters.length
-            ? '<ul class="bc-feed-list">' + abSrc.characters.map(function (c) {
-                return '<li><a href="#/characters/' + encodeURIComponent(c.id) + '" data-nav="#/characters/' + encodeURIComponent(c.id) + '" class="bc-link"><strong>' + api.esc(c.name) + '</strong></a> <span class="bc-muted-sm">(' + api.esc(c.class_name) + ')</span> <span class="bc-feed-right">Lv' + c.level + '</span></li>';
-              }).join('') + '</ul>'
-            : '<div class="bc-muted-sm">No playable character learns this via level-up.</div>') +
+          renderAbilityCharSourceList(abSrc.characters, vanAbSrc.characters, ctx.hasBaseline && !!vanAb, api) +
         '</div>' +
         '<div class="bc-drawer-card">' +
           '<div class="bc-drawer-card-hd"><span>MASTERS APPRENTICESHIP (' + abSrc.masters.length + ')</span></div>' +
-          (abSrc.masters.length
-            ? '<ul class="bc-feed-list">' + abSrc.masters.map(function (m) {
-                return '<li><a href="#/masters/' + encodeURIComponent(m.id) + '" data-nav="#/masters/' + encodeURIComponent(m.id) + '" class="bc-link"><strong>' + api.esc(m.name) + '</strong></a> <span class="bc-muted-sm">(' + api.esc(m.kit_name) + ')</span> <span class="bc-feed-right">+' + m.level + 'Lv</span></li>';
-              }).join('') + '</ul>'
-            : '<div class="bc-muted-sm">No Master teaches this skill.</div>') +
+          renderAbilityMasterSourceList(abSrc.masters, vanAbSrc.masters, ctx.hasBaseline && !!vanAb, api) +
         '</div>' +
         '<div class="bc-drawer-card">' +
           '<div class="bc-drawer-card-hd"><span>MONSTERS VIA EXAMINE (' + abSrc.monsters.length + ')</span></div>' +
-          (abSrc.monsters.length
-            ? '<ul class="bc-feed-list">' + abSrc.monsters.map(function (m) {
-                return '<li><a href="#/monsters/' + encodeURIComponent(m.id) + '" data-nav="#/monsters/' + encodeURIComponent(m.id) + '" class="bc-link"><strong>' + api.esc(m.name) + '</strong></a> <code class="bc-muted-xs">' + api.esc(m.slot) + '</code> <span class="bc-tier-tag t-' + api.esc((m.tier || 'late').toLowerCase()) + '">' + api.esc(m.tier) + '</span> <span class="bc-feed-right">' + api.esc((m.areas && m.areas[0]) || 'Unmapped') + '</span></li>';
-              }).join('') + '</ul>'
-            : '<div class="bc-muted-sm">Not examinable from any monster in this Run.</div>') +
-        '</div>'
+          renderAbilityMonsterSourceList(abSrc.monsters, vanAbSrc.monsters, ctx.hasBaseline && !!vanAb, api) +
+        '</div>' +
+        renderAbilitySlotsCard(ab, vanAb, ctx.hasBaseline, api)
       );
     } else if (kind === 'equipment') {
       var eq = (cats.equipment || []).find(function (x) { return x.id === id; });
@@ -1046,37 +1046,44 @@
     if (section === 'abilities') {
       var ab = (cats.abilities || []).find(function (x) { return x.id === id; });
       if (!ab) return '';
+      var vanAb = getVanillaAbility(ctx, ab);
       var abSrc = window.WikiData.getAbilitySources(ctx.crossLinks, ab.name);
+      var vanAbSrc = ctx.hasBaseline ? getVanillaAbilitySourceBucket(ctx, ab) : { characters: [], masters: [], monsters: [] };
+      var tgtLbl = getAbilityTargetLabel(ab);
+      var usabLbl = (ab.usability && ab.usability.label) || 'Battle';
+      var tierLbl = ab.learn_tier || (ab.examinable ? 'Standard' : 'Not Examinable');
       return (
         renderSeedOnlyBanner(ctx) +
         '<div class="bc-crumb"><a href="#/abilities" data-nav="#/abilities">← Back to Abilities</a> / <strong>' + api.esc(ab.name) + '</strong></div>' +
         '<section class="bc-window">' +
-          renderWindowPlaque(api.esc(ab.name.toUpperCase()) + ' <span class="bc-badge-cerulean">' + ab.ap + ' AP</span>', '<span class="bc-badge-lavender">' + api.esc(ab.category) + ' · ' + api.esc(ab.element) + '</span>') +
-          '<p class="bc-lead">Target: <strong>' + api.esc(ab.target) + '</strong>' + (ab.power ? ' · Power: <strong>' + api.esc(ab.power) + '</strong>' : '') + ' · <span class="bc-muted-sm">Merged ROM slots: ' + ((ab.merged_slots || []).map(api.esc).join(' + ') || 'Single slot') + '</span></p>' +
+          renderWindowPlaque(
+            api.esc(ab.name.toUpperCase()) + ' <span class="bc-badge-cerulean">' + ab.ap + ' AP</span>' + (ab.examinable ? ' <span class="bc-skill-pill learnable">★ Examinable</span>' : ''),
+            '<span class="bc-badge-lavender">' + api.esc(ab.category || 'Skill') + '</span> ' + renderElementBadges(ab, api)
+          ) +
+          '<div class="bc-kpi-row bc-kpi-row-5">' +
+            '<div class="bc-kpi cerulean"><span>AP Cost</span><strong>' + api.esc(ab.ap) + '</strong></div>' +
+            '<div class="bc-kpi"><span>Power / Mod</span><strong class="bc-mono">' + api.esc(formatAbilityPower(ab)) + '</strong></div>' +
+            '<div class="bc-kpi"><span>Target</span><strong>' + api.esc(tgtLbl) + '</strong></div>' +
+            '<div class="bc-kpi"><span>Usability</span><strong>' + api.esc(usabLbl) + '</strong></div>' +
+            '<div class="bc-kpi brass"><span>Learn Tier</span><strong>' + api.esc(tierLbl) + '</strong></div>' +
+          '</div>' +
+          renderAbilityWhatItDoesCard(ab, vanAb, ctx.hasBaseline, api) +
+          '<div class="bc-dossier-grid">' +
+            renderAbilityPropertiesCard(ab, vanAb, ctx.hasBaseline, api) +
+            renderAbilitySlotsCard(ab, vanAb, ctx.hasBaseline, api) +
+          '</div>' +
           '<div class="bc-three-col">' +
             '<div class="bc-drawer-card">' +
-              '<div class="bc-drawer-card-hd"><span>CHARACTERS (' + abSrc.characters.length + ')</span></div>' +
-              (abSrc.characters.length
-                ? '<ul class="bc-feed-list">' + abSrc.characters.map(function (c) {
-                    return '<li><a href="#/characters/' + encodeURIComponent(c.id) + '" data-nav="#/characters/' + encodeURIComponent(c.id) + '" class="bc-link"><strong>' + api.esc(c.name) + '</strong></a> (' + api.esc(c.class_name) + ') <span class="bc-feed-right">Lv' + c.level + '</span></li>';
-                  }).join('') + '</ul>'
-                : '<span class="bc-muted-sm">None</span>') +
+              '<div class="bc-drawer-card-hd"><span>CHARACTERS (' + abSrc.characters.length + ')</span>' + (ctx.hasBaseline && vanAb ? '<span class="bc-muted-xs">Vanilla: ' + vanAbSrc.characters.length + '</span>' : '') + '</div>' +
+              renderAbilityCharSourceList(abSrc.characters, vanAbSrc.characters, ctx.hasBaseline && !!vanAb, api) +
             '</div>' +
             '<div class="bc-drawer-card">' +
-              '<div class="bc-drawer-card-hd"><span>MASTERS (' + abSrc.masters.length + ')</span></div>' +
-              (abSrc.masters.length
-                ? '<ul class="bc-feed-list">' + abSrc.masters.map(function (m) {
-                    return '<li><a href="#/masters/' + encodeURIComponent(m.id) + '" data-nav="#/masters/' + encodeURIComponent(m.id) + '" class="bc-link"><strong>' + api.esc(m.name) + '</strong></a> (' + api.esc(m.kit_name) + ') <span class="bc-feed-right">+' + m.level + 'Lv</span></li>';
-                  }).join('') + '</ul>'
-                : '<span class="bc-muted-sm">None</span>') +
+              '<div class="bc-drawer-card-hd"><span>MASTERS (' + abSrc.masters.length + ')</span>' + (ctx.hasBaseline && vanAb ? '<span class="bc-muted-xs">Vanilla: ' + vanAbSrc.masters.length + '</span>' : '') + '</div>' +
+              renderAbilityMasterSourceList(abSrc.masters, vanAbSrc.masters, ctx.hasBaseline && !!vanAb, api) +
             '</div>' +
             '<div class="bc-drawer-card">' +
-              '<div class="bc-drawer-card-hd"><span>MONSTERS VIA EXAMINE (' + abSrc.monsters.length + ')</span></div>' +
-              (abSrc.monsters.length
-                ? '<ul class="bc-feed-list">' + abSrc.monsters.map(function (m) {
-                    return '<li><a href="#/monsters/' + encodeURIComponent(m.id) + '" data-nav="#/monsters/' + encodeURIComponent(m.id) + '" class="bc-link"><strong>' + api.esc(m.name) + '</strong></a> <code class="bc-muted-xs">' + api.esc(m.slot) + '</code> <span class="bc-tier-tag t-' + api.esc((m.tier || 'late').toLowerCase()) + '">' + api.esc(m.tier) + '</span> <span class="bc-feed-right">' + api.esc((m.areas && m.areas[0]) || '') + '</span></li>';
-                  }).join('') + '</ul>'
-                : '<span class="bc-muted-sm">None</span>') +
+              '<div class="bc-drawer-card-hd"><span>MONSTERS VIA EXAMINE (' + abSrc.monsters.length + ')</span>' + (ctx.hasBaseline && vanAb ? '<span class="bc-muted-xs">Vanilla: ' + vanAbSrc.monsters.length + '</span>' : '') + '</div>' +
+              renderAbilityMonsterSourceList(abSrc.monsters, vanAbSrc.monsters, ctx.hasBaseline && !!vanAb, api) +
             '</div>' +
           '</div>' +
         '</section>'
@@ -1421,23 +1428,397 @@
     );
   }
 
+  var FORMULA_CLASS_LABELS = {
+    magic_int: 'Magic (INT)',
+    breath_hp: 'HP-Scaled Breath',
+    weapon_physical: 'Physical Strike',
+    magic_heal: 'Healing Magic',
+    revive: 'Revival',
+    status_cure: 'Status Cure',
+    stat_buff: 'Stat Buff',
+    stat_debuff: 'Stat Debuff',
+    status_inflict: 'Status Ailment',
+    drain: 'HP / AP Drain',
+    steal: 'Item Steal',
+    instant_death: 'Instant Death',
+    special: 'Special Routine'
+  };
+
+  function getVanillaAbility(ctx, ab) {
+    if (!ctx.hasBaseline || !ab) return null;
+    var vanMap = getVanillaCat(ctx, 'abilities');
+    return vanMap[ab.vanilla_id || ab.id] || vanMap[ab.id] || null;
+  }
+
+  function getVanillaAbilitySourceBucket(ctx, ab) {
+    if (!ctx.hasBaseline || !ctx.baseline || !ab) return { characters: [], masters: [], monsters: [] };
+    if (!ctx._vanAbSources) {
+      ctx._vanAbSources = window.WikiData.buildVanillaAbilitySources(ctx.baseline);
+    }
+    var k = window.WikiData.normalizeKey(ab.vanilla_name || ab.name);
+    return ctx._vanAbSources[k] || { characters: [], masters: [], monsters: [] };
+  }
+
+  function formatAbilityPower(ab) {
+    var p = Number(ab && ab.power) || 0;
+    if (p === 0) return '—';
+    var fclass = ab && ab.mechanics && ab.mechanics.formula_class;
+    if (p > 0 && fclass === 'stat_buff') return '+' + p;
+    return String(p);
+  }
+
+  function getAbilityTargetLabel(ab) {
+    return (ab && ab.targeting && ab.targeting.label) || (ab && ab.target) || 'Ally / Self';
+  }
+
+  function shortTargetLabel(lbl) {
+    if (lbl === 'Single Enemy') return '1 Enemy';
+    if (lbl === 'All Enemies') return 'All Enemies';
+    if (lbl === 'Single Ally') return '1 Ally';
+    if (lbl === 'All Allies') return 'All Allies';
+    if (lbl === 'All (Both Sides)') return 'Both Sides';
+    return lbl || '—';
+  }
+
+  function renderElementBadges(ab, api) {
+    var elems = (ab && Array.isArray(ab.elements) && ab.elements.length) ? ab.elements : [];
+    if (!elems.length) {
+      var fallback = (ab && ab.element && ab.element !== 'Physical / None') ? ab.element : 'Physical / None';
+      return '<span class="bc-muted-sm">' + api.esc(fallback) + '</span>';
+    }
+    return elems.map(function (el) {
+      var cls = el === 'Death' ? 'bc-badge-scarf sm bc-elem-death' : 'bc-badge-steel sm';
+      return '<span class="' + cls + '">' + api.esc(el) + '</span>';
+    }).join(' ');
+  }
+
+  function renderLiveFormulaCalc(ab, mech) {
+    if (!ab || !mech || !mech.formula_eval) return null;
+    var p = Number(ab.power) || 0;
+    if (p === 0) return null;
+    var kind = mech.formula_eval;
+
+    if (kind === 'magic_int') {
+      var factor = (p / 100).toFixed(2).replace(/\.?0+$/, '');
+      var calc = function (i) { return p + Math.floor((i * p) / 100); };
+      return {
+        expr: 'Base = ' + p + ' + ⌊INT × ' + factor + '⌋',
+        samples: '50 INT → ' + calc(50) + ' · 100 INT → ' + calc(100) + ' · 200 INT → ' + calc(200) + ' base'
+      };
+    }
+    if (kind === 'magic_heal') {
+      var hFactor = (p / 100).toFixed(2).replace(/\.?0+$/, '');
+      var hCalc = function (i) { return Math.floor(((100 + i) * p) / 100); };
+      return {
+        expr: 'HP = ⌊(100 + INT) × ' + hFactor + '⌋',
+        samples: '50 INT → ' + hCalc(50) + ' · 100 INT → ' + hCalc(100) + ' · 200 INT → ' + hCalc(200) + ' HP'
+      };
+    }
+    if (kind === 'stat_buff') {
+      var effB = 2 * p;
+      var castsB = effB > 0 ? Math.ceil(100 / effB) : 0;
+      return {
+        expr: 'Effective: +' + effB + '% per cast',
+        samples: castsB ? (castsB + ' cast' + (castsB === 1 ? '' : 's') + ' to +100% cap') : ''
+      };
+    }
+    if (kind === 'stat_debuff') {
+      var effD = 2 * p;
+      var castsD = effD < 0 ? Math.ceil(50 / Math.abs(effD)) : 0;
+      return {
+        expr: 'Effective: ' + effD + '% per cast',
+        samples: castsD ? (castsD + ' cast' + (castsD === 1 ? '' : 's') + ' to -50% cap') : ''
+      };
+    }
+    if (kind === 'celerity') {
+      var effC = 2 * p;
+      return {
+        expr: 'Effective: +' + effC + '% to all stats',
+        samples: 'Up to +200% if cast after normal buffs'
+      };
+    }
+    return null;
+  }
+
+  function renderAbilityWhatItDoesCard(ab, vanAb, hasBaseline, api) {
+    var desc = ab.description || (vanAb && vanAb.description) || null;
+    var mech = ab.mechanics || null;
+    var liveCalc = renderLiveFormulaCalc(ab, mech);
+    var flagsDecoded = (ab.flags && Array.isArray(ab.flags.decoded)) ? ab.flags.decoded : [];
+    var hasCombatMutation = false;
+    if (hasBaseline && vanAb && Array.isArray(ab.changed_fields)) {
+      hasCombatMutation = ab.changed_fields.some(function (f) {
+        return ['ap', 'power', 'elements', 'targeting', 'usability'].indexOf(f) >= 0;
+      });
+    }
+    var tierText = ab.learn_tier
+      ? ab.learn_tier + (ab.learn_tier_info && ab.learn_tier_info.rate ? ' (' + ab.learn_tier_info.rate + ')' : '')
+      : (ab.examinable ? 'Examinable' : 'Not Examinable');
+
+    return (
+      '<div class="bc-drawer-card">' +
+        '<div class="bc-drawer-card-hd"><span>WHAT IT DOES</span>' + (ab.description_id ? '<code class="bc-muted-xs">' + api.esc(ab.description_id) + '</code>' : '') + '</div>' +
+        (desc
+          ? '<div class="bc-ab-quote">“' + api.esc(desc) + '” <span class="bc-muted-xs">— In-game help (FIRST.EMI)</span></div>'
+          : '<div class="bc-muted-sm" style="margin-bottom:8px">In-game description unavailable for this ROM revision or unplayable slot.</div>') +
+        (hasCombatMutation
+          ? '<div class="bc-ab-superseded">Note: In-game FIRST.EMI text reflects vanilla baseline; live ROM fields below reflect this seed’s mutations.</div>'
+          : '') +
+        '<div class="bc-ab-meta-grid">' +
+          '<div><span class="bc-muted-xs">Target</span><div><strong>' + api.esc(getAbilityTargetLabel(ab)) + '</strong>' + (ab.targeting && ab.targeting.switchable ? ' <span class="bc-muted-xs">(Switchable)</span>' : '') + '</div></div>' +
+          '<div><span class="bc-muted-xs">Power / Mod</span><div class="bc-mono"><strong>' + api.esc(formatAbilityPower(ab)) + '</strong></div></div>' +
+          '<div><span class="bc-muted-xs">Usability</span><div><strong>' + api.esc((ab.usability && ab.usability.label) || 'Battle') + '</strong></div></div>' +
+          '<div><span class="bc-muted-xs">Examine Learn</span><div><strong>' + api.esc(tierText) + '</strong></div></div>' +
+        '</div>' +
+        (flagsDecoded.length
+          ? '<div class="bc-chip-row" style="margin-top:8px">' + flagsDecoded.map(function (fl) {
+              return '<span class="bc-badge-lavender sm">' + api.esc(fl) + '</span>';
+            }).join('') + '</div>'
+          : '') +
+        (mech
+          ? '<div class="bc-ab-mech-box">' +
+              '<div class="bc-ab-mech-hd"><strong>Battle Code Mechanics</strong>' + (mech.formula_class ? ' <span class="bc-badge-steel sm">' + api.esc(FORMULA_CLASS_LABELS[mech.formula_class] || mech.formula_class) + '</span>' : '') + '</div>' +
+              '<div class="bc-ab-mech-meta">' +
+                (mech.scaling ? '<span><strong>Scaling:</strong> ' + api.esc(mech.scaling) + '</span>' : '') +
+                (mech.hits ? '<span><strong>Hits:</strong> ' + api.esc(mech.hits) + '</span>' : '') +
+              '</div>' +
+              ((mech.effects && mech.effects.length)
+                ? '<div class="bc-chip-row" style="margin-top:5px">' + mech.effects.map(function (ef) {
+                    return '<span class="bc-badge-brass sm">' + api.esc(ef) + '</span>';
+                  }).join('') + '</div>'
+                : '') +
+              (mech.notes ? '<p class="bc-ab-mech-note">' + api.esc(mech.notes) + '</p>' : '') +
+              (mech.formula
+                ? '<div class="bc-ab-formula">' +
+                    '<div><span class="bc-muted-xs">Formula:</span> <code>' + api.esc(mech.formula) + '</code></div>' +
+                    (liveCalc
+                      ? '<div class="bc-ab-formula-live"><span class="bc-muted-xs">Live (Power ' + api.esc(formatAbilityPower(ab)) + '):</span> <code>' + api.esc(liveCalc.expr) + '</code>' + (liveCalc.samples ? ' <span class="bc-muted-xs">· ' + api.esc(liveCalc.samples) + '</span>' : '') + '</div>'
+                      : '') +
+                  '</div>'
+                : '') +
+            '</div>'
+          : '') +
+      '</div>'
+    );
+  }
+
+  function renderAbilityPropertiesCard(ab, vanAb, hasBaseline, api) {
+    var showVan = hasBaseline && !!vanAb;
+    var rows = [
+      {
+        label: 'AP Cost',
+        cur: String(ab.ap),
+        van: vanAb ? String(vanAb.ap) : null,
+        diff: showVan && Number(ab.ap) !== Number(vanAb.ap)
+      },
+      {
+        label: 'Power / Mod',
+        cur: formatAbilityPower(ab),
+        van: vanAb ? formatAbilityPower(vanAb) : null,
+        diff: showVan && Number(ab.power || 0) !== Number(vanAb.power || 0)
+      },
+      {
+        label: 'Elements',
+        cur: (ab.elements && ab.elements.length) ? ab.elements.join(', ') : 'Physical / None',
+        van: vanAb ? ((vanAb.elements && vanAb.elements.length) ? vanAb.elements.join(', ') : 'Physical / None') : null,
+        diff: showVan && JSON.stringify(ab.elements || []) !== JSON.stringify(vanAb.elements || [])
+      },
+      {
+        label: 'Target',
+        cur: getAbilityTargetLabel(ab) + (ab.targeting && ab.targeting.switchable ? ' (Switchable)' : ''),
+        van: vanAb ? (getAbilityTargetLabel(vanAb) + (vanAb.targeting && vanAb.targeting.switchable ? ' (Switchable)' : '')) : null,
+        diff: showVan && JSON.stringify(ab.targeting || ab.target) !== JSON.stringify(vanAb.targeting || vanAb.target)
+      },
+      {
+        label: 'Usability',
+        cur: (ab.usability && ab.usability.label) || 'Battle',
+        van: vanAb ? ((vanAb.usability && vanAb.usability.label) || 'Battle') : null,
+        diff: showVan && JSON.stringify(ab.usability || {}) !== JSON.stringify(vanAb.usability || {})
+      },
+      {
+        label: 'Category',
+        cur: ab.category || 'Skill',
+        van: vanAb ? (vanAb.category || 'Skill') : null,
+        diff: showVan && (ab.category || 'Skill') !== (vanAb.category || 'Skill')
+      },
+      {
+        label: 'Examinable',
+        cur: ab.examinable ? ('Yes' + (ab.learn_tier ? ' (' + ab.learn_tier + ')' : '')) : 'No',
+        van: vanAb ? (vanAb.examinable ? ('Yes' + (vanAb.learn_tier ? ' (' + vanAb.learn_tier + ')' : '')) : 'No') : null,
+        diff: showVan && (!!ab.examinable !== !!vanAb.examinable || (ab.learn_tier || null) !== (vanAb.learn_tier || null))
+      }
+    ];
+    if (showVan && ab.name !== vanAb.name) {
+      rows.unshift({
+        label: 'Name',
+        cur: ab.name,
+        van: vanAb.name,
+        diff: true
+      });
+    }
+    var anyDiff = rows.some(function (r) { return r.diff; });
+    return (
+      '<div class="bc-drawer-card">' +
+        '<div class="bc-drawer-card-hd"><span>ROM PROPERTIES' + (showVan ? ' (VANILLA VS RUN)' : '') + '</span>' +
+          (showVan ? '<span class="' + (anyDiff ? 'bc-was-tag' : 'bc-muted-xs') + '">' + (anyDiff ? 'Mutated' : 'No property mutations') + '</span>' : '') +
+        '</div>' +
+        '<table class="bc-table bc-table-tight">' +
+          '<thead><tr><th>Property</th>' + (showVan ? '<th>Vanilla</th>' : '') + '<th>Active Run</th></tr></thead>' +
+          '<tbody>' +
+            rows.map(function (r) {
+              return (
+                '<tr class="' + (r.diff ? 'row-diff' : '') + '">' +
+                  '<td><strong>' + api.esc(r.label) + '</strong></td>' +
+                  (showVan ? '<td class="bc-muted-sm">' + api.esc(r.van) + '</td>' : '') +
+                  '<td><strong>' + api.esc(r.cur) + '</strong></td>' +
+                '</tr>'
+              );
+            }).join('') +
+          '</tbody>' +
+        '</table>' +
+      '</div>'
+    );
+  }
+
+  function renderAbilitySlotsCard(ab, vanAb, hasBaseline, api) {
+    var slots = Array.isArray(ab.slots) && ab.slots.length ? ab.slots : null;
+    if (!slots) {
+      return '<div class="bc-guard-note"><strong>Merged ROM Slots:</strong> ' + ((ab.merged_slots || []).map(api.esc).join(' + ') || 'Single slot') + '</div>';
+    }
+    var vanSlotsById = {};
+    if (hasBaseline && vanAb && Array.isArray(vanAb.slots)) {
+      vanAb.slots.forEach(function (vs) { vanSlotsById[vs.slot_id] = vs; });
+    }
+    return (
+      '<div class="bc-drawer-card">' +
+        '<div class="bc-drawer-card-hd"><span>ROM SLOTS (' + slots.length + ')</span><span class="bc-muted-xs">Per-slot fidelity</span></div>' +
+        '<div class="bc-table-wrap" style="padding:0"><table class="bc-table bc-table-tight">' +
+          '<thead><tr><th>Slot</th><th>Role</th><th>AP</th><th>Pwr</th><th>Target</th><th>Learn</th></tr></thead>' +
+          '<tbody>' +
+            slots.map(function (s) {
+              var vs = vanSlotsById[s.slot_id] || null;
+              var slotDiff = !!(s.changed || (hasBaseline && vs && (s.ap !== vs.ap || s.power !== vs.power || s.examinable !== vs.examinable || s.learn_tier !== vs.learn_tier)));
+              return (
+                '<tr class="' + (slotDiff ? 'row-diff' : '') + '">' +
+                  '<td class="bc-mono"><strong>' + api.esc(s.slot) + '</strong>' + (slotDiff ? ' <span class="bc-was-tag">diff</span>' : '') + '</td>' +
+                  '<td>' + api.esc(s.role) + '</td>' +
+                  '<td class="bc-mono">' + api.esc(s.ap) + '</td>' +
+                  '<td class="bc-mono">' + api.esc(formatAbilityPower(s)) + '</td>' +
+                  '<td>' + api.esc(shortTargetLabel(s.target)) + '</td>' +
+                  '<td>' + api.esc(s.examinable ? (s.learn_tier || 'Yes') : '—') + '</td>' +
+                '</tr>'
+              );
+            }).join('') +
+          '</tbody>' +
+        '</table></div>' +
+      '</div>'
+    );
+  }
+
+  function renderAbilityCharSourceList(curList, vanList, showDiff, api) {
+    var curMap = {};
+    curList.forEach(function (c) { curMap[c.id + ':' + c.level] = true; });
+    var vanMap = {};
+    vanList.forEach(function (c) { vanMap[c.id + ':' + c.level] = true; });
+    var items = curList.map(function (c) {
+      var added = showDiff && !vanMap[c.id + ':' + c.level];
+      return '<li class="' + (added ? 'spell-added' : '') + '"><a href="#/characters/' + encodeURIComponent(c.id) + '" data-nav="#/characters/' + encodeURIComponent(c.id) + '" class="bc-link"><strong>' + api.esc(c.name) + '</strong></a> <span class="bc-muted-sm">(' + api.esc(c.class_name) + ')</span> <span class="bc-feed-right">Lv' + c.level + (added ? ' +new' : '') + '</span></li>';
+    });
+    if (showDiff) {
+      vanList.forEach(function (c) {
+        if (!curMap[c.id + ':' + c.level]) {
+          items.push('<li class="spell-removed"><strong>' + api.esc(c.name) + '</strong> <span class="bc-feed-right">was Lv' + c.level + '</span></li>');
+        }
+      });
+    }
+    return items.length
+      ? '<ul class="bc-feed-list">' + items.join('') + '</ul>'
+      : '<div class="bc-muted-sm">No playable character learns this via level-up.</div>';
+  }
+
+  function renderAbilityMasterSourceList(curList, vanList, showDiff, api) {
+    var curMap = {};
+    curList.forEach(function (m) { curMap[m.id + ':' + m.level] = true; });
+    var vanMap = {};
+    vanList.forEach(function (m) { vanMap[m.id + ':' + m.level] = true; });
+    var items = curList.map(function (m) {
+      var added = showDiff && !vanMap[m.id + ':' + m.level];
+      return '<li class="' + (added ? 'spell-added' : '') + '"><a href="#/masters/' + encodeURIComponent(m.id) + '" data-nav="#/masters/' + encodeURIComponent(m.id) + '" class="bc-link"><strong>' + api.esc(m.name) + '</strong></a> <span class="bc-muted-sm">(' + api.esc(m.kit_name) + ')</span> <span class="bc-feed-right">+' + m.level + 'Lv' + (added ? ' +new' : '') + '</span></li>';
+    });
+    if (showDiff) {
+      vanList.forEach(function (m) {
+        if (!curMap[m.id + ':' + m.level]) {
+          items.push('<li class="spell-removed"><strong>' + api.esc(m.name) + '</strong> <span class="bc-feed-right">was +' + m.level + 'Lv</span></li>');
+        }
+      });
+    }
+    return items.length
+      ? '<ul class="bc-feed-list">' + items.join('') + '</ul>'
+      : '<div class="bc-muted-sm">No Master teaches this skill.</div>';
+  }
+
+  function renderAbilityMonsterSourceList(curList, vanList, showDiff, api) {
+    var curMap = {};
+    curList.forEach(function (m) { curMap[m.slot] = true; });
+    var vanMap = {};
+    vanList.forEach(function (m) { vanMap[m.slot] = true; });
+    var items = curList.map(function (m) {
+      var added = showDiff && !vanMap[m.slot];
+      return '<li class="' + (added ? 'spell-added' : '') + '"><a href="#/monsters/' + encodeURIComponent(m.id) + '" data-nav="#/monsters/' + encodeURIComponent(m.id) + '" class="bc-link"><strong>' + api.esc(m.name) + '</strong></a> <code class="bc-muted-xs">' + api.esc(m.slot) + '</code> <span class="bc-tier-tag t-' + api.esc((m.tier || 'late').toLowerCase()) + '">' + api.esc(m.tier) + '</span> <span class="bc-feed-right">' + api.esc((m.areas && m.areas[0]) || 'Unmapped') + (added ? ' +new' : '') + '</span></li>';
+    });
+    if (showDiff) {
+      vanList.forEach(function (m) {
+        if (!curMap[m.slot]) {
+          items.push('<li class="spell-removed"><strong>' + api.esc(m.name) + '</strong> <code class="bc-muted-xs">' + api.esc(m.slot) + '</code> <span class="bc-feed-right">removed</span></li>');
+        }
+      });
+    }
+    return items.length
+      ? '<ul class="bc-feed-list">' + items.join('') + '</ul>'
+      : '<div class="bc-muted-sm">Not examinable from any monster in this Run.</div>';
+  }
+
   function renderAbilitiesView(ctx) {
     var api = ctx.api;
     var abilities = (ctx.run.categories && ctx.run.categories.abilities) || [];
     var q = String(ctx.state.filters.listQuery || '').trim().toLowerCase();
+    var catFilter = ctx.state.filters.abilityCategory || 'All';
+    var exOnly = !!ctx.state.filters.examinableOnly;
+    var catTabs = ['All', 'Attack', 'Healing', 'Assist', 'Skill'];
     var vanAbilitySigs = ctx.hasBaseline ? window.WikiData.buildVanillaAbilitySignatures(ctx.baseline) : null;
 
     var list = abilities.filter(function (a) {
+      if (catFilter !== 'All' && (a.category || 'Skill') !== catFilter) return false;
+      if (exOnly && !a.examinable) return false;
       if (ctx.state.filters.changedOnly && ctx.hasBaseline) {
         var src = window.WikiData.getAbilitySources(ctx.crossLinks, a.name);
         var curSig = window.WikiData.abilitySourceSignature(src);
-        var vanSig = (vanAbilitySigs && vanAbilitySigs[window.WikiData.normalizeKey(a.name)])
-          ? vanAbilitySigs[window.WikiData.normalizeKey(a.name)].join('|')
+        var vanKey = window.WikiData.normalizeKey(a.vanilla_name || a.name);
+        var vanSig = (vanAbilitySigs && vanAbilitySigs[vanKey])
+          ? vanAbilitySigs[vanKey].join('|')
           : '';
         if (!a.changed && curSig === vanSig) return false;
       }
       if (q) {
-        var hay = (a.name + ' ' + a.category + ' ' + a.element + ' ' + (a.merged_slots || []).join(' ')).toLowerCase();
+        var mech = a.mechanics || {};
+        var tgt = getAbilityTargetLabel(a);
+        var usab = (a.usability && a.usability.label) || '';
+        var hay = [
+          a.name,
+          a.vanilla_name || '',
+          a.category,
+          a.element,
+          (a.elements || []).join(' '),
+          tgt,
+          usab,
+          a.learn_tier || '',
+          a.description || '',
+          mech.notes || '',
+          mech.scaling || '',
+          mech.hits || '',
+          (mech.effects || []).join(' '),
+          (a.merged_slots || []).join(' ')
+        ].join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -1446,31 +1827,68 @@
     return (
       renderSeedOnlyBanner(ctx) +
       '<div class="bc-toolbar">' +
-        '<input type="search" class="bc-filter-input" data-list-query="1" placeholder="Filter abilities by name, element, slot…" value="' + api.esc(ctx.state.filters.listQuery || '') + '" />' +
+        '<div class="bc-pills">' +
+          catTabs.map(function (c) {
+            return '<button type="button" class="bc-pill' + (catFilter === c ? ' active' : '') + '" data-ability-cat="' + c + '">' + c + '</button>';
+          }).join('') +
+        '</div>' +
+        '<input type="search" class="bc-filter-input" data-list-query="1" placeholder="Filter abilities, effects, elements…" value="' + api.esc(ctx.state.filters.listQuery || '') + '" />' +
+        '<label class="bc-check-toggle"><input type="checkbox" data-filter-examinable="1"' + (exOnly ? ' checked' : '') + ' /> Examinable only</label>' +
         (ctx.hasBaseline
           ? '<label class="bc-check-toggle"><input type="checkbox" data-filter-changed="1"' + (ctx.state.filters.changedOnly ? ' checked' : '') + ' /> Changed only</label>'
           : '') +
-        '<span class="bc-muted-sm">Click any ability to trace every Character, Master, and Monster teaching it</span>' +
       '</div>' +
       '<section class="bc-window">' +
-        renderWindowPlaque('CANONICAL ABILITIES (' + list.length + ')', '<span class="bc-muted-sm">Duplicate examine &amp; level-up ROM slots merged</span>') +
+        renderWindowPlaque('CANONICAL ABILITIES (' + list.length + ')', '<span class="bc-muted-sm">Layer 1 ROM help · Layer 2 live structs · Layer 3 battle-code notes</span>') +
         '<div class="bc-table-wrap"><table class="bc-table bc-table-tight">' +
-          '<thead><tr><th>Ability</th><th>AP</th><th>Element</th><th>Category</th><th>Merged ROM Slots</th><th>Sources in Active Run</th></tr></thead>' +
+          '<thead><tr><th>Ability</th><th>AP</th><th>Power / Mod</th><th>Target</th><th>Element</th><th>Category</th><th>Sources in Active Run</th></tr></thead>' +
           '<tbody>' +
             (list.map(function (a) {
               var src = window.WikiData.getAbilitySources(ctx.crossLinks, a.name);
+              var vanAb = getVanillaAbility(ctx, a);
               var selected = ctx.state.filters.drawerItem === ('abilities:' + a.id);
+              var curSig = window.WikiData.abilitySourceSignature(src);
+              var vanKey = window.WikiData.normalizeKey(a.vanilla_name || a.name);
+              var vanSig = (vanAbilitySigs && vanAbilitySigs[vanKey]) ? vanAbilitySigs[vanKey].join('|') : '';
+              var srcChanged = ctx.hasBaseline && curSig !== vanSig;
+              var mech = a.mechanics || null;
+              var keyEffect = mech && (mech.hits || (mech.effects && mech.effects[0])) || null;
+              var tgtLbl = getAbilityTargetLabel(a);
+              var vanTgtLbl = vanAb ? getAbilityTargetLabel(vanAb) : null;
+              var apDiff = ctx.hasBaseline && vanAb && Number(a.ap) !== Number(vanAb.ap);
+              var pwrDiff = ctx.hasBaseline && vanAb && Number(a.power || 0) !== Number(vanAb.power || 0);
+              var tgtDiff = ctx.hasBaseline && vanAb && tgtLbl !== vanTgtLbl;
+              var elemDiff = ctx.hasBaseline && vanAb && JSON.stringify(a.elements || []) !== JSON.stringify(vanAb.elements || []);
+              var catDiff = ctx.hasBaseline && vanAb && (a.category || 'Skill') !== (vanAb.category || 'Skill');
+              var descSub = a.description || (mech && mech.notes) || '';
+
               return (
-                '<tr class="bc-clickable' + (selected ? ' selected' : '') + '" data-open-drawer="abilities:' + api.esc(a.id) + '">' +
-                  '<td><strong>' + api.esc(a.name) + '</strong>' + (a.examinable ? ' <span class="bc-skill-pill learnable" style="padding:0 5px">★</span>' : '') + '</td>' +
-                  '<td class="bc-mono">' + api.esc(a.ap) + '</td>' +
-                  '<td>' + api.esc(a.element) + '</td>' +
-                  '<td><span class="bc-badge-lavender sm">' + api.esc(a.category) + '</span></td>' +
-                  '<td class="bc-mono bc-muted-xs">' + (a.merged_slots || []).map(api.esc).join(' + ') + '</td>' +
-                  '<td class="bc-cerulean"><strong>' + src.characters.length + ' Char · ' + src.masters.length + ' Master · ' + src.monsters.length + ' Monster</strong></td>' +
+                '<tr class="bc-clickable' + (selected ? ' selected' : '') + (a.changed ? ' row-diff' : '') + '" data-open-drawer="abilities:' + api.esc(a.id) + '">' +
+                  '<td>' +
+                    '<div><strong>' + api.esc(a.name) + '</strong>' +
+                      (a.examinable ? ' <span class="bc-skill-pill learnable" style="padding:0 5px" title="Examinable' + (a.learn_tier ? ': ' + api.esc(a.learn_tier) : '') + '">★</span>' : '') +
+                      (a.changed ? ' <span class="bc-was-tag">Mutated</span>' : '') +
+                    '</div>' +
+                    (descSub || keyEffect
+                      ? '<div class="bc-ab-sub">' +
+                          (descSub ? '<span>' + api.esc(descSub) + '</span>' : '') +
+                          (keyEffect ? ' <span class="bc-badge-steel sm">' + api.esc(keyEffect) + '</span>' : '') +
+                        '</div>'
+                      : '') +
+                  '</td>' +
+                  '<td class="bc-mono">' + api.esc(a.ap) + (apDiff ? ' <span class="bc-was-tag">was ' + api.esc(vanAb.ap) + '</span>' : '') + '</td>' +
+                  '<td class="bc-mono">' + api.esc(formatAbilityPower(a)) + (pwrDiff ? ' <span class="bc-was-tag">was ' + api.esc(formatAbilityPower(vanAb)) + '</span>' : '') + '</td>' +
+                  '<td>' +
+                    '<span class="bc-badge-steel sm">' + api.esc(shortTargetLabel(tgtLbl)) + '</span>' +
+                    (a.usability && a.usability.field ? ' <span class="bc-field-tag" title="Usable on the field">Field</span>' : '') +
+                    (tgtDiff ? ' <span class="bc-was-tag">was ' + api.esc(shortTargetLabel(vanTgtLbl)) + '</span>' : '') +
+                  '</td>' +
+                  '<td>' + renderElementBadges(a, api) + (elemDiff ? ' <span class="bc-was-tag">was ' + api.esc(vanAb.element || 'None') + '</span>' : '') + '</td>' +
+                  '<td><span class="bc-badge-lavender sm">' + api.esc(a.category || 'Skill') + '</span>' + (catDiff ? ' <span class="bc-was-tag">was ' + api.esc(vanAb.category) + '</span>' : '') + '</td>' +
+                  '<td class="bc-cerulean"><strong>' + src.characters.length + ' Char · ' + src.masters.length + ' Master · ' + src.monsters.length + ' Monster</strong>' + (srcChanged ? ' <span class="bc-diff-dot" title="Acquisition sources changed vs. vanilla">●</span>' : '') + '</td>' +
                 '</tr>'
               );
-            }).join('') || '<tr><td colspan="6" class="bc-muted-sm">No abilities match the active filter.</td></tr>') +
+            }).join('') || '<tr><td colspan="7" class="bc-muted-sm">No abilities match the active filter.</td></tr>') +
           '</tbody>' +
         '</table></div>' +
       '</section>'
@@ -1821,6 +2239,18 @@
     root.querySelectorAll('[data-equip-kind]').forEach(function (el) {
       el.addEventListener('click', function () {
         ctx.api.setFilter('equipKind', el.getAttribute('data-equip-kind'));
+      });
+    });
+
+    root.querySelectorAll('[data-ability-cat]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        ctx.api.setFilter('abilityCategory', el.getAttribute('data-ability-cat'));
+      });
+    });
+
+    root.querySelectorAll('[data-filter-examinable]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        ctx.api.setFilter('examinableOnly', !!el.checked);
       });
     });
 
