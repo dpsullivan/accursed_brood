@@ -452,6 +452,115 @@
     );
   }
 
+  function getMonsterSprite(ctx, monster) {
+    if (!ctx || !ctx.sprites || !ctx.sprites.monsters || !monster) return null;
+    return ctx.sprites.monsters[monster.id] || null;
+  }
+
+  function renderMonsterThumb(sprite, api) {
+    if (!sprite || !sprite.animations || !sprite.animations.length) return '';
+    var defIdx = sprite.default_anim || 0;
+    var anim = sprite.animations[defIdx] || sprite.animations[0];
+    if (!anim || !anim.width || !anim.height) return '';
+    var scale = Math.min(36 / anim.width, 36 / anim.height, 2);
+    var w = Math.max(1, Math.round(anim.width * scale));
+    var h = Math.max(1, Math.round(anim.height * scale));
+    var bgW = Math.max(1, Math.round(anim.width * anim.frames * scale));
+    var style = (
+      'width:' + w + 'px;height:' + h + 'px;' +
+      'background-image:url(\'' + api.esc(anim.sheet) + '\');' +
+      'background-size:' + bgW + 'px ' + h + 'px;' +
+      'background-position:0px 0px;'
+    );
+    return '<span class="bc-monster-thumb" aria-hidden="true"><span class="bc-monster-thumb-sprite" style="' + style + '"></span></span>';
+  }
+
+  function renderMonsterSpriteStage(monster, sprite, ctx, opts) {
+    var api = ctx.api;
+    var compact = !!(opts && opts.compact);
+    if (!sprite || !sprite.animations || !sprite.animations.length) {
+      var romVer = (ctx.run && ctx.run.rom_version) ? ctx.run.rom_version : 'this ROM';
+      return (
+        '<div class="bc-drawer-card bc-sprite-hint">' +
+          '<span class="bc-muted-sm">No local sprite cache found for <code>' + api.esc(romVer) + '</code>. ' +
+          'Run <code>randomizer.py</code> or <code>python -m genepool.bof3_sprites &lt;rom.bin&gt;</code> to extract monster sprites.</span>' +
+        '</div>'
+      );
+    }
+
+    var ui = (ctx.state && ctx.state.spriteUi && ctx.state.spriteUi[monster.id]) || null;
+    var animIdx = ui && sprite.animations[ui.animIndex] ? ui.animIndex : (sprite.default_anim || 0);
+    var anim = sprite.animations[animIdx] || sprite.animations[0];
+    var maxDim = Math.max(anim.width || 1, anim.height || 1);
+    var defaultZoom = compact ? (maxDim <= 84 ? 2 : 1) : (maxDim <= 120 ? 2 : 1);
+    var zoom = (ui && ui.zoom) ? ui.zoom : defaultZoom;
+    var mirror = !!(ui && ui.mirror);
+    var playing = ui ? !!ui.playing : (anim.frames > 1);
+    var steps = anim.steps && anim.steps.length ? anim.steps : [[0, 120]];
+    var step = steps[((ui && ui.stepIdx) || 0) % steps.length] || [0, 120];
+    var curFrame = playing ? step[0] : (ui && ui.pausedFrame != null ? ui.pausedFrame : step[0]);
+    if (curFrame >= anim.frames) curFrame = 0;
+
+    var dispW = anim.width * zoom;
+    var dispH = anim.height * zoom;
+    var bgW = anim.width * anim.frames * zoom;
+    var bgX = -(curFrame * dispW);
+    var canvasStyle = (
+      'width:' + dispW + 'px;height:' + dispH + 'px;' +
+      'background-image:url(\'' + api.esc(anim.sheet) + '\');' +
+      'background-size:' + bgW + 'px ' + dispH + 'px;' +
+      'background-position:' + bgX + 'px 0px;' +
+      (mirror ? 'transform:scaleX(-1);' : '')
+    );
+
+    var animPills = sprite.animations.length > 1
+      ? '<div class="bc-sprite-anim-pills">' +
+          sprite.animations.map(function (a, idx) {
+            return (
+              '<button type="button" class="bc-pill sm' + (idx === animIdx ? ' active' : '') + '" ' +
+                'data-sprite-anim="' + idx + '" data-monster-id="' + api.esc(monster.id) + '">' +
+                api.esc(a.label) + (a.frames > 1 ? ' (' + a.frames + ')' : '') +
+              '</button>'
+            );
+          }).join('') +
+        '</div>'
+      : '';
+
+    var animDisabled = anim.frames <= 1 ? ' disabled' : '';
+
+    return (
+      '<div class="bc-drawer-card bc-sprite-stage' + (compact ? '' : ' is-full') + '" ' +
+        'data-sprite-stage="1" data-monster-id="' + api.esc(monster.id) + '" ' +
+        'data-anim-index="' + animIdx + '" data-default-zoom="' + defaultZoom + '">' +
+        '<div class="bc-drawer-card-hd">' +
+          '<span>BATTLE SPRITE · <strong>' + api.esc(anim.label) + '</strong></span>' +
+          '<span class="bc-mono bc-muted-xs" data-sprite-frame-label="1">Frame ' + (curFrame + 1) + ' / ' + anim.frames + '</span>' +
+        '</div>' +
+        animPills +
+        '<div class="bc-sprite-viewport">' +
+          '<div class="bc-sprite-canvas" data-sprite-canvas="1" style="' + canvasStyle + '"></div>' +
+        '</div>' +
+        '<div class="bc-sprite-controls">' +
+          '<div class="bc-sprite-ctrl-group">' +
+            '<button type="button" class="bc-btn-xs" data-sprite-toggle="1" data-monster-id="' + api.esc(monster.id) + '"' + animDisabled + '>' + (playing ? '⏸ Pause' : '▶ Play') + '</button>' +
+            '<button type="button" class="bc-btn-xs" data-sprite-step="-1" data-monster-id="' + api.esc(monster.id) + '"' + animDisabled + ' title="Previous frame">◀</button>' +
+            '<button type="button" class="bc-btn-xs" data-sprite-step="1" data-monster-id="' + api.esc(monster.id) + '"' + animDisabled + ' title="Next frame">▶</button>' +
+          '</div>' +
+          '<div class="bc-sprite-ctrl-group">' +
+            '<button type="button" class="bc-btn-xs' + (mirror ? ' active' : '') + '" data-sprite-mirror="1" data-monster-id="' + api.esc(monster.id) + '" title="Mirror horizontally">⇄ Flip</button>' +
+            [1, 2, 3].map(function (z) {
+              return '<button type="button" class="bc-btn-xs' + (zoom === z ? ' active' : '') + '" data-sprite-zoom="' + z + '" data-monster-id="' + api.esc(monster.id) + '">' + z + '×</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="bc-sprite-frame-meta">' +
+          '<span>' + anim.width + '×' + anim.height + 'px</span>' +
+          '<span>' + api.esc(sprite.area || '') + (sprite.scene_id ? ' (' + api.esc(sprite.scene_id) + ')' : '') + '</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   function renderMonstersView(ctx) {
     var api = ctx.api;
     var monsters = (ctx.run.categories && ctx.run.categories.monsters) || [];
@@ -504,15 +613,21 @@
                 });
               });
               var selected = ctx.state.filters.drawerItem === ('monsters:' + m.id);
+              var thumbHtml = renderMonsterThumb(getMonsterSprite(ctx, m), api);
               var lootParts = [];
               if (v0.steal && v0.steal.item) lootParts.push('S: ' + renderItemLink(v0.steal.item, v0.steal.item_id, api, ctx.crossLinks));
               if (v0.drop && v0.drop.item) lootParts.push('D: ' + renderItemLink(v0.drop.item, v0.drop.item_id, api, ctx.crossLinks));
               return (
                 '<tr class="bc-clickable' + (selected ? ' selected' : '') + '" data-open-drawer="monsters:' + api.esc(m.id) + '">' +
                   '<td>' +
-                    '<strong>' + api.esc(m.name) + '</strong>' +
-                    (m.is_boss ? ' <span class="bc-badge-scarf sm">BOSS</span>' : '') +
-                    (m.guardrail_note ? ' <span class="bc-badge-brass sm">GUARD</span>' : '') +
+                    '<div class="bc-monster-name-cell">' +
+                      thumbHtml +
+                      '<div>' +
+                        '<strong>' + api.esc(m.name) + '</strong>' +
+                        (m.is_boss ? ' <span class="bc-badge-scarf sm">BOSS</span>' : '') +
+                        (m.guardrail_note ? ' <span class="bc-badge-brass sm">GUARD</span>' : '') +
+                      '</div>' +
+                    '</div>' +
                   '</td>' +
                   '<td><span class="bc-tier-tag t-' + api.esc((m.tier || 'late').toLowerCase()) + '">' + api.esc(m.tier) + '</span></td>' +
                   '<td class="bc-mono bc-muted-sm">' + (m.variants || []).map(function (v) { return api.esc(v.slot); }).join(', ') + '</td>' +
@@ -555,6 +670,7 @@
       kicker = (mObj.tier || 'Late').toUpperCase() + (mObj.is_boss ? ' BOSS' : ' ENEMY') + ' · ' + mObj.variants.length + ' VARIANT' + (mObj.variants.length > 1 ? 'S' : '');
       title = mObj.name;
       body = (
+        renderMonsterSpriteStage(mObj, getMonsterSprite(ctx, mObj), ctx, { compact: true }) +
         '<div class="bc-drawer-areas"><strong>EMI Areas:</strong> ' + ((mObj.areas || []).map(api.esc).join(' · ') || 'Unmapped / Event') + '</div>' +
         (mObj.guardrail_note ? '<div class="bc-guard-note"><strong>Guardrail:</strong> ' + api.esc(mObj.guardrail_note) + '</div>' : '') +
         (mObj.variants || []).map(function (v) {
@@ -848,6 +964,7 @@
         '<div class="bc-crumb"><a href="#/monsters" data-nav="#/monsters">← Back to Bestiary List</a> / <strong>' + api.esc(m.name) + '</strong></div>' +
         '<section class="bc-window">' +
           renderWindowPlaque(api.esc(m.name.toUpperCase()) + ' <span class="bc-tier-tag t-' + api.esc((m.tier || 'late').toLowerCase()) + '">' + api.esc(m.tier) + (m.is_boss ? ' Boss' : '') + '</span>', '<span class="bc-muted-sm">' + ((m.areas || []).map(api.esc).join(' · ') || 'Unmapped / Event') + '</span>') +
+          renderMonsterSpriteStage(m, getMonsterSprite(ctx, m), ctx, { compact: false }) +
           (m.guardrail_note ? '<div class="bc-guard-note"><strong>Guardrail Intervention:</strong> ' + api.esc(m.guardrail_note) + '</div>' : '') +
           '<div class="bc-dossier-grid">' +
             (m.variants || []).map(function (v) {

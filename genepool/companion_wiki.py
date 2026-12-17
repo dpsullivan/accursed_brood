@@ -17,6 +17,7 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import webbrowser
 
+from .bof3_sprites import extract_monster_sprites
 from .bof3_text import extract_first_emi_help_strings
 from .genes import (
     assignments_from_gene_objects,
@@ -2325,6 +2326,27 @@ def rebuild_seed_registry(output_dir: Path = DEFAULT_OUTPUT_DIR) -> Path:
             )
         baselines[str(rom_ver)] = f"output/{base_js.name}"
 
+    sprites: Dict[str, str] = {}
+    sprites_root = output_dir / "sprites"
+    if sprites_root.is_dir():
+        for sprite_json in sorted(sprites_root.glob("*/manifest.json")):
+            try:
+                sdata = json.loads(sprite_json.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(sdata, dict) or not sdata.get("monsters"):
+                continue
+            rom_ver = sdata.get("rom_version")
+            if not rom_ver:
+                continue
+            sprite_js = sprite_json.with_suffix(".js")
+            if not sprite_js.exists():
+                sprite_js.write_text(
+                    _wrap_register_script("registerSprites", sdata),
+                    encoding="utf-8",
+                )
+            sprites[str(rom_ver)] = f"output/sprites/{sprite_json.parent.name}/{sprite_js.name}"
+
     runs_meta.sort(
         key=lambda r: (r["generated_at"], r["_sort_mtime"], r["run_id"]),
         reverse=True,
@@ -2336,6 +2358,7 @@ def rebuild_seed_registry(output_dir: Path = DEFAULT_OUTPUT_DIR) -> Path:
         "schema_version": SCHEMA_VERSION,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "baselines": baselines,
+        "sprites": sprites,
         "runs": runs_meta,
     }
     registry_path = seeds_dir / "registry.js"
@@ -2367,6 +2390,8 @@ def export_companion_wiki_run(
     refresh_baseline: bool = False,
     first_emi_bytes: Optional[bytes] = None,
     ability_descriptions: Optional[Mapping[int, str]] = None,
+    rom_path: Optional[Path] = None,
+    refresh_sprites: bool = False,
 ) -> ExportResult:
     """Top-level Companion Wiki exporter entry point invoked after each randomizer Run."""
     out_dir = Path(output_dir)
@@ -2424,6 +2449,19 @@ def export_companion_wiki_run(
         _wrap_register_script("registerSeed", manifest),
         encoding="utf-8",
     )
+
+    if rom_path is not None:
+        rom_file = Path(rom_path)
+        if rom_file.is_file():
+            try:
+                extract_monster_sprites(
+                    rom_path=rom_file,
+                    output_dir=out_dir,
+                    rom_version=str(rom_version),
+                    force=refresh_sprites,
+                )
+            except Exception:
+                pass
 
     registry_js_path = rebuild_seed_registry(out_dir)
 
