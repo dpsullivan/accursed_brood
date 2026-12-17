@@ -1,10 +1,15 @@
 ability_name,12,str
-misc,bit:u0 u1 u2 u3 u4 default_target_enemy u6 u7
-# lower two bits are skill type, upper six bits unknown
-# 3 for examinable skills
+# Bit 0=usable_menu (field), Bit 1=usable_battle, Bits 2-3=unconfirmed (u2/u3),
+# Bit 4=target_all, Bit 5=default_target_enemy, Bit 6=target_selectable, Bit 7=target_both
+misc,bit:usable_menu usable_battle u2 u3 target_all default_target_enemy target_selectable target_both
+# Lower two bits (0x03): 0=Healing, 1=Assist, 2=Attack, 3=Skill/Examine
+# Upper nibble (0xF0 >> 4): Examine learn difficulty tier (0..7)
 skill_type,1
 cost,1
+# Signed int8 (-128..+127): negative on stat debuffs (e.g. Slow = -25)
 power,1
 element,bit:fire ice lightning earth wind holy psionic status
-unknown2,bit:u20 examinable u22 u23 u24 u25 u26 u27
+# Bit 0=death (9th element), Bit 1=examinable, Bit 2=is_magic, Bit 3=is_physical, Bits 4-7=unconfirmed
+unknown2,bit:death examinable is_magic is_physical u24 u25 u26 u27
+# uint16 LE help-text ID (0x4xxx); (unknown3 & 0x0FFF) indexes BIN/ETC/FIRST.EMI pointer table
 unknown3,2

@@ -28,6 +28,8 @@
     copiedShare: false,
     filters: {
       changedOnly: false,
+      abilityCategory: 'All',
+      examinableOnly: false,
       monsterTier: 'All',
       equipKind: 'All',
       charTab: 'party',
@@ -82,6 +84,8 @@
     if (prevSection !== nextRoute.section) {
       state.filters.listQuery = '';
       state.filters.changedOnly = false;
+      state.filters.abilityCategory = 'All';
+      state.filters.examinableOnly = false;
     }
     state.route = nextRoute;
     state.filters.paletteOpen = false;

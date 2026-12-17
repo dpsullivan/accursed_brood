@@ -16,12 +16,14 @@ from typing import Any, Dict, List
 
 from genepool.class_assigner import assign_archetypes
 from genepool.companion_wiki import (
+    ABILITIES_SCHEMA_VERSION,
     SCHEMA_VERSION,
     compute_run_id,
     decode_resistance,
     export_companion_wiki_run,
     rebuild_seed_registry,
 )
+from tests.test_bof3_text import _build_synthetic_help_table, _wrap_in_emi_archive
 from genepool.genes import load_dragon_genes_config
 from genepool.guardrails import GuardrailReport
 from genepool.masters import assign_master_kits, load_master_kits
@@ -40,11 +42,19 @@ class _StubAbility:
     element: int = 0
     misc: int = 0x20
     examinable: bool = False
+    unknown2: int = 0
+    unknown3: int = 0
     old_data: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.examinable:
+            self.unknown2 |= 0x02
 
     def get_bit(self, bit: str) -> bool:
         if bit == "examinable":
-            return self.examinable
+            return bool(self.unknown2 & 0x02) or self.examinable
+        if bit == "death":
+            return bool(self.unknown2 & 0x01)
         return False
 
 
@@ -635,6 +645,169 @@ class TestCompanionWikiExporter(unittest.TestCase):
         self.assertEqual(decode_resistance(-5)["label"], "Very Weak")
         self.assertEqual(decode_resistance(99)["label"], "Immune")
         self.assertEqual(decode_resistance(2, element="Fire")["element"], "Fire")
+
+    def test_ability_decoding_first_emi_mechanics_and_simulated_mutations(self) -> None:
+        world = _build_stub_world()
+        # Replace abilities with rich vanilla + simulated future mutated slots
+        world["tables"]["abilities"] = [
+            _StubAbility(0, "", "", cost=0, old_data={"cost": 0, "power": 0, "skill_type": 0, "unknown2": 0, "misc": 0}),
+            # Heal (field + battle, switchable single ally) - unchanged
+            _StubAbility(
+                0x46, "Heal", "Heal", cost=4, power=20, skill_type=0x00, element=0x20,
+                misc=0xCF, unknown2=0x04, unknown3=0x40D0,
+                old_data={"cost": 4, "power": 20, "skill_type": 0x00, "element": 0x20, "misc": 0xCF, "unknown2": 0x04, "unknown3": 0x40D0},
+            ),
+            # Slow (signed -25 power, Psionic, Magic flag, Standard tier on examine slot) - unchanged
+            _StubAbility(
+                0x58, "Slow", "Slow", cost=1, power=231, skill_type=0x01, element=0x40,
+                misc=0xEE, unknown2=0x04, unknown3=0x40E3,
+                old_data={"cost": 1, "power": 231, "skill_type": 0x01, "element": 0x40, "misc": 0xEE, "unknown2": 0x04, "unknown3": 0x40E3},
+            ),
+            _StubAbility(
+                0xBE, "Slow", "Slow", cost=1, power=231, skill_type=0x33, element=0x40,
+                misc=0xEE, unknown2=0x06, unknown3=0x40E3,
+                old_data={"cost": 1, "power": 231, "skill_type": 0x33, "element": 0x40, "misc": 0xEE, "unknown2": 0x06, "unknown3": 0x40E3},
+            ),
+            # Death (9th element via unknown2 bit 0) - unchanged
+            _StubAbility(
+                0x6A, "Death", "Death", cost=5, power=0, skill_type=0x02, element=0x00,
+                misc=0x6A, unknown2=0x15, unknown3=0x40F5,
+                old_data={"cost": 5, "power": 0, "skill_type": 0x02, "element": 0x00, "misc": 0x6A, "unknown2": 0x15, "unknown3": 0x40F5},
+            ),
+            # Sanctuary (Both sides simultaneously)
+            _StubAbility(
+                0x3A, "Sanctuary", "Sanctuary", cost=5, power=0, skill_type=0x33, element=0x00,
+                misc=0x96, unknown2=0x06, unknown3=0x4134,
+                old_data={"cost": 5, "power": 0, "skill_type": 0x33, "element": 0x00, "misc": 0x96, "unknown2": 0x06, "unknown3": 0x4134},
+            ),
+            # Ebonfire (Very Rare learn tier = 7)
+            _StubAbility(
+                0x37, "Ebonfire", "Ebonfire", cost=5, power=50, skill_type=0x73, element=0x00,
+                misc=0x6A, unknown2=0x06, unknown3=0x4132,
+                old_data={"cost": 5, "power": 50, "skill_type": 0x73, "element": 0x00, "misc": 0x6A, "unknown2": 0x06, "unknown3": 0x4132},
+            ),
+            # Simulated future mutation on Flare:
+            # Slot 0x5B mutated from 2 AP Fire Single Enemy pwr=10 -> 8 AP Ice+Death All Enemies pwr=45
+            # Slot 0xC1 stays vanilla -> tests single-slot divergence & per-slot fidelity!
+            _StubAbility(
+                0x5B, "Flare", "Flare", cost=8, power=45, skill_type=0x02, element=0x02,
+                misc=0xF2, unknown2=0x15, unknown3=0x40E6,
+                old_data={"cost": 2, "power": 10, "skill_type": 0x02, "element": 0x01, "misc": 0xE2, "unknown2": 0x14, "unknown3": 0x40E6},
+            ),
+            _StubAbility(
+                0xC1, "Flare", "Flare", cost=2, power=10, skill_type=0x33, element=0x01,
+                misc=0xE2, unknown2=0x16, unknown3=0x40E6,
+                old_data={"cost": 2, "power": 10, "skill_type": 0x33, "element": 0x01, "misc": 0xE2, "unknown2": 0x16, "unknown3": 0x40E6},
+            ),
+            # Focus (Self targeting, stat buff)
+            _StubAbility(
+                0x27, "Focus", "Focus", cost=0, power=50, skill_type=0x33, element=0x00,
+                misc=0x0E, unknown2=0x02, unknown3=0x4122,
+                old_data={"cost": 0, "power": 50, "skill_type": 0x33, "element": 0x00, "misc": 0x0E, "unknown2": 0x02, "unknown3": 0x4122},
+            ),
+        ]
+
+        help_tbl = _build_synthetic_help_table({
+            0x0F5: b"Destroy\xffone\xfftarget",
+            0x122: b"Raise\xffPwr\xffwhen\xffused\x91\xffmax\x3e\xff\x812",
+            0x132: b"Attack\x91\xffnon\x3delemental",
+            0x134: b"Dispels\xffall\xffsupport\xffmagic",
+        })
+        first_emi = _wrap_in_emi_archive(help_tbl)
+        opts = RunOptions(preset="standard")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            # Write a legacy v1 baseline missing abilities_schema to verify auto-upgrade
+            legacy_base = out_dir / "vanilla_baseline_BOF3_1.1.json"
+            legacy_base.write_text(
+                json.dumps({"schema_version": SCHEMA_VERSION, "rom_version": "BOF3_1.1", "categories": {}}),
+                encoding="utf-8",
+            )
+
+            res = export_companion_wiki_run(
+                seed=777, version="1.0", rom_version="BOF3_1.1",
+                flags="acegmnqst", share_string="--seed 777", options=opts,
+                tables=world["tables"], configs=world["configs"],
+                assignments=world["assignments"], output_dir=out_dir,
+                first_emi_bytes=first_emi,
+            )
+            baseline = json.loads(res.baseline_json_path.read_text(encoding="utf-8"))
+            manifest = json.loads(res.manifest_json_path.read_text(encoding="utf-8"))
+
+            self.assertEqual(baseline["abilities_schema"], ABILITIES_SCHEMA_VERSION)
+            self.assertTrue(baseline["first_emi_descriptions"]["found"])
+
+            by_id = {a["id"]: a for a in manifest["categories"]["abilities"]}
+
+            # Signed power + FIRST.EMI + Layer 3 mechanics on Slow
+            slow = by_id["slow"]
+            self.assertEqual(slow["power"], -25)
+            self.assertEqual(slow["power_raw"], 231)
+            self.assertTrue(slow["power_signed"])
+            self.assertEqual(slow["description"], "Lower one target's Agil")
+            self.assertEqual(slow["description_id"], "0x40E3")
+            self.assertEqual(slow["learn_tier"], "Standard")
+            self.assertIn("Magic", slow["flags"]["decoded"])
+            self.assertEqual(slow["mechanics"]["formula_class"], "stat_debuff")
+            self.assertEqual(slow["mechanics"]["formula_eval"], "stat_debuff")
+            self.assertIn("2 × Power", slow["mechanics"]["formula"])
+            self.assertFalse(slow["changed"])
+
+            # Field + Battle usability & Switchable on Heal
+            heal = by_id["heal"]
+            self.assertTrue(heal["usability"]["field"])
+            self.assertEqual(heal["usability"]["label"], "Field + Battle")
+            self.assertTrue(heal["targeting"]["switchable"])
+            self.assertEqual(heal["target"], "Single Ally")
+            self.assertEqual(heal["description"], "Heal light wounds on one target")
+            self.assertEqual(heal["mechanics"]["formula_eval"], "magic_heal")
+            self.assertIn("(100 + INT) × Power / 100", heal["mechanics"]["formula"])
+
+            # 9th Death element on Death
+            death = by_id["death"]
+            self.assertEqual(death["elements"], ["Death"])
+            self.assertEqual(death["mechanics"]["formula_class"], "instant_death")
+
+            # Both sides & Self & Very Rare learn tier
+            self.assertEqual(by_id["sanctuary"]["target"], "All (Both Sides)")
+            self.assertEqual(by_id["focus"]["target"], "Self")
+            self.assertEqual(by_id["ebonfire"]["learn_tier"], "Very Rare")
+            self.assertEqual(by_id["ebonfire"]["learn_tier_info"]["rate"], "2.1%")
+
+            # Simulated future mutation on Flare (0x5B mutated, 0xC1 untouched)
+            flare = by_id["flare"]
+            self.assertTrue(flare["changed"])
+            for f in ("ap", "power", "elements", "targeting", "flags"):
+                self.assertIn(f, flare["changed_fields"])
+            self.assertEqual(flare["ap"], 8)
+            self.assertEqual(flare["power"], 45)
+            self.assertEqual(flare["target"], "All Enemies")
+            self.assertIn("Ice", flare["elements"])
+            self.assertIn("Death", flare["elements"])
+            self.assertEqual(len(flare["slots"]), 2)
+            self.assertTrue(flare["slots"][0]["changed"])
+            self.assertFalse(flare["slots"][1]["changed"])
+
+            # Vanilla Flare in baseline preserved unmodified values
+            van_flare = baseline["categories"]["abilities"]["flare"]
+            self.assertEqual(van_flare["ap"], 2)
+            self.assertEqual(van_flare["power"], 10)
+            self.assertEqual(van_flare["elements"], ["Fire"])
+            self.assertEqual(van_flare["target"], "Single Enemy")
+
+            # Graceful fallback when FIRST.EMI is invalid/unrecognized
+            res_no_emi = export_companion_wiki_run(
+                seed=778, version="1.0", rom_version="BOF3_1.0",
+                flags="acegmnqst", share_string="--seed 778", options=opts,
+                tables=world["tables"], configs=world["configs"],
+                assignments=world["assignments"], output_dir=out_dir,
+                first_emi_bytes=b"bad",
+            )
+            m_no_emi = json.loads(res_no_emi.manifest_json_path.read_text(encoding="utf-8"))
+            slow_no_emi = next(a for a in m_no_emi["categories"]["abilities"] if a["id"] == "slow")
+            self.assertIsNone(slow_no_emi["description"])
+            self.assertIsNotNone(slow_no_emi["mechanics"])
 
 
 if __name__ == "__main__":

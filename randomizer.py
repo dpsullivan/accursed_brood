@@ -2318,6 +2318,33 @@ def write_spoiler(all_objects):
     f.close()
 
 
+def _read_first_emi_readonly():
+    """Read BIN/ETC/FIRST.EMI bytes without touching randomtools OPEN_FILES state."""
+    import tempfile
+    from randomtools import tablereader as _tr
+
+    rel_first = path.join('BIN', 'ETC', 'FIRST.EMI')
+    sandbox_first = path.join(_tr.SANDBOX_PATH, rel_first)
+    if path.exists(sandbox_first):
+        try:
+            with open(sandbox_first, 'rb') as fp:
+                return fp.read()
+        except OSError:
+            pass
+    if _tr.PSX_FILE_MANAGER is not None:
+        try:
+            with tempfile.TemporaryDirectory(prefix='ab_first_') as tmpdir:
+                out_path = _tr.PSX_FILE_MANAGER.export_file(
+                    rel_first, path.join(tmpdir, 'FIRST.EMI')
+                )
+                if out_path and path.exists(out_path):
+                    with open(out_path, 'rb') as fp:
+                        return fp.read()
+        except Exception:
+            pass
+    return None
+
+
 def export_wiki_manifest():
     opts = get_run_options()
     share_str = SHARE_STRING or format_share_string(
@@ -2376,6 +2403,7 @@ def export_wiki_manifest():
         configs=configs,
         assignments=assignments,
         guardrail_report=GUARDRAIL_REPORT,
+        first_emi_bytes=_read_first_emi_readonly(),
     )
 
 

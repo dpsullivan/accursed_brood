@@ -98,12 +98,38 @@ All character, level-up, ability, weapon, armor, accessory, and master table off
 
 ## Abilities (`AbilityObject`)
 
-- **Location:** `0x3570C@BIN/ETC/GAME.EMI`, **228 records** (`0x00..0xE3`), `20 bytes` each.
-- **`skill_type & 0x03` buckets:**
-  - `0` = Healing (`healing_abilities`)
-  - `1` = Assist (`assist_abilities`)
-  - `2` = Attack (`attack_abilities`)
-  - `3` = Examine/Master (`skills_abilities`)
+- **Location:** `0x3570C@BIN/ETC/GAME.EMI`, **228 records** (`0x00..0xE3`), `20 bytes` each (`174` canonical non-dummy abilities, `41` dual-slot pairs).
+- **Validation Status:** Full 20-byte `AbilityObject` decoding and `BIN/ETC/FIRST.EMI` help-text extraction are **verified against US `BOF3_1.1` ("Ginseng")** and **pending validation on US `BOF3_1.0` ("Vodka Shot")**.
+
+### 20-Byte `AbilityObject` Record Layout (`tables/struct_ability.txt`)
+
+| Offset | Size | Field | Encoding / Verified Semantics (`BOF3_1.1`) |
+|---|---:|---|---|
+| `0x00` | 12 | `ability_name` | Custom ASCII (`0xFF` = space, `0x8E` = `'`, `0x8D` = `&`, `0x8B` = `+`, `0x3D` = `-`) |
+| `0x0C` | 1 | `misc` | `0x01` `usable_menu` (Field-castable)<br>`0x02` `usable_battle`<br>`0x04`/`0x08` unconfirmed internal flags<br>`0x10` `target_all` (`0`=Single, `1`=All)<br>`0x20` `default_target_enemy`<br>`0x40` `target_selectable` (`0`=Fixed/Self, `1`=Selectable)<br>`0x80` `target_both` (when `selectable=1`: Switchable sides; when `selectable=0` & `all=1`: hits both sides, e.g. `Sanctuary`, `SuddenDeath`, `Tornado`) |
+| `0x0D` | 1 | `skill_type` | Lower 2 bits (`& 0x03`): Menu bucket (`0`=Healing, `1`=Assist, `2`=Attack, `3`=Skill)<br>Upper nibble (`>> 4`): Examine learn difficulty tier (`0..7`; observed vanilla `0, 1, 3, 5, 7`) |
+| `0x0E` | 1 | `cost` | `uint8` AP cost |
+| `0x0F` | 1 | `power` | **Signed `int8` (`-128..+127`)**: base spell/heal power or buff/debuff % (`Slow` `-25`, `Snap`/`Chill`/`Temptation` `-12`, `Blunt`/`Weaken` `-10`, `Tarbaby` `-5`) |
+| `0x10` | 1 | `element` | 8-bit mask: `0x01` Fire, `0x02` Ice, `0x04` Lightning, `0x08` Earth, `0x10` Wind, `0x20` Holy, `0x40` Psionic, `0x80` Status |
+| `0x11` | 1 | `unknown2` | `0x01` **`death`** (9th element: `Death`, `Drain`, `Leech Power`, `SuddenDeath`, `Devour`, `ShadowBreath`, `Syphon`, `Demonbane`)<br>`0x02` `examinable`<br>`0x04` `is_magic` (magic/silenceable)<br>`0x08` `is_physical` (physical/weapon strike; hybrids set both `0x04` and `0x08`)<br>`0x10` unconfirmed internal flag (`u24`); `0x20..0x80` unused (`0` in vanilla) |
+| `0x12` | 2 | `unknown3` | `uint16` LE help-text ID (`0x4000..0x419E`); `(unknown3 & 0x0FFF)` indexes `BIN/ETC/FIRST.EMI` help-text pointer table (`0x4000` = blank on unplayable/form-change slots) |
+
+### Examine Learn Difficulty Tiers (`skill_type >> 4`)
+
+| Tier | Label | Normal Learn Rate | Peco Learn Rate | Vanilla Examples |
+|---:|---|---:|---:|---|
+| `0` | Guaranteed | `100%` (`1/1`) | `100%` (`1/1`) | `Rest`, `Jump`, `Benediction`, `Cure`, `Evil Eye` |
+| `1` | Easy | `50%` (`1/2`) | `50%` (`1/2`) | `Burn` |
+| `2` | Uncommon | `25%` (`1/4`) | `33.3%` (`1/3`) | — |
+| `3` | Standard | `12.5%` (`1/8`) | `16.7%` (`1/6`) | Most Examine skills (`Super Combo`, `Shadowwalk`, `Flare`, etc.) |
+| `4` | Challenging | `8.3%` (`1/12`) | `12.5%` (`1/8`) | — |
+| `5` | Hard | `6.3%` (`1/16`) | `8.3%` (`1/12`) | `Air Raid`, `Influence` |
+| `6` | Rare | `4.2%` (`1/24`) | `5.6%` (`1/18`) | — |
+| `7` | Very Rare | `2.1%` (`1/48`) | `2.8%` (`1/36`) | `Ebonfire`, `Triple Blow` |
+
+### `BIN/ETC/FIRST.EMI` Help-Text Table (`BOF3_1.1` Verified / `BOF3_1.0` Unvalidated)
+- In US `BOF3_1.1`, `FIRST.EMI` sub-entry `11` (`0x3B800..0x3F9E8`, `addr=0x8001A000`, `type=0x08`) contains a `uint16` LE offset table at **`0x3CE94`** (`455` entries; strings begin at `0x3D222`).
+- `genepool/bof3_text.py` locates this table defensively via structural validation (monotonic pointers + sentinel checks) and degrades cleanly to empty descriptions on unvalidated revisions if the table signature is not found.
 - **Dual-ID Quirk:** Core spells exist twice in `AbilityObject`:
   - **Level-up IDs (`examinable = 0`, `skill_type ∈ {0, 1, 2}`):** e.g., `Heal = 0x46`, `Protect = 0x52`, `Flare = 0x5B`, `Frost = 0x5E`, `Jolt = 0x61`, `Cyclone = 0x64`, `Quake = 0x66`, `Pilfer = 0x41`, `Gambit = 0x02`, `Pyrokinesis = 0x9B`.
   - **Examine/Master IDs (`examinable = 1`, `skill_type = 3`):** e.g., `Heal = 0xAE`, `Protect = 0xB8`, `Flare = 0xC1`, `Steal = 0xD8`.

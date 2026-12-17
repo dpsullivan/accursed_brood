@@ -17,6 +17,7 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import webbrowser
 
+from .bof3_text import extract_first_emi_help_strings
 from .genes import (
     assignments_from_gene_objects,
     load_dragon_genes_config,
@@ -43,8 +44,10 @@ from .schema import (
 from .wiki_export import build_wiki_payload
 
 SCHEMA_VERSION = 1
+ABILITIES_SCHEMA_VERSION = 3
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "output"
 DEFAULT_WIKI_HTML_PATH = REPO_ROOT / "wiki.html"
+DEFAULT_ABILITY_MECHANICS_PATH = REPO_ROOT / "data" / "ability_mechanics.json"
 
 _SAFE_ID_RE = re.compile(r"[^a-zA-Z0-9_.-]+")
 _DUMMY_NAMES = frozenset({"", "nothing", "noting", "none"})
@@ -1400,25 +1403,273 @@ _ARMOR_EQUIP_TYPE_LABELS: Dict[int, str] = {
     4: "Armor",
 }
 
+ABILITY_LEARN_TIERS: Dict[int, Dict[str, str]] = {
+    0: {"label": "Guaranteed", "rate": "100%", "peco_rate": "100%"},
+    1: {"label": "Easy", "rate": "50%", "peco_rate": "50%"},
+    2: {"label": "Uncommon", "rate": "25%", "peco_rate": "33.3%"},
+    3: {"label": "Standard", "rate": "12.5%", "peco_rate": "16.7%"},
+    4: {"label": "Challenging", "rate": "8.3%", "peco_rate": "12.5%"},
+    5: {"label": "Hard", "rate": "6.3%", "peco_rate": "8.3%"},
+    6: {"label": "Rare", "rate": "4.2%", "peco_rate": "5.6%"},
+    7: {"label": "Very Rare", "rate": "2.1%", "peco_rate": "2.8%"},
+}
 
-def _decode_element_bits(obj: Any, *, vanilla: bool) -> List[str]:
+_ABILITY_DIFF_FIELDS: Tuple[str, ...] = (
+    "name",
+    "ap",
+    "power",
+    "elements",
+    "targeting",
+    "usability",
+    "category",
+    "examinable",
+    "learn_tier",
+    "flags",
+)
+
+
+def load_ability_mechanics(
+    path: Optional[Path] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Load Layer 3 hardcoded PS1 battle-code notes from ``data/ability_mechanics.json``."""
+    target = Path(path) if path else DEFAULT_ABILITY_MECHANICS_PATH
+    if not target.exists():
+        return {}
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    abilities = payload.get("abilities") if isinstance(payload, dict) else None
+    if not isinstance(abilities, dict):
+        return {}
+    return {
+        str(k): dict(v)
+        for k, v in abilities.items()
+        if isinstance(v, dict)
+    }
+
+
+def _decode_element_bits(
+    obj: Any, *, vanilla: bool, unknown2: Optional[int] = None
+) -> List[str]:
     old_data = getattr(obj, "old_data", {})
+    out: List[str] = []
     if vanilla and "element" in old_data:
         mask = int(old_data["element"])
-        return [label for bit, label in ABILITY_ELEMENT_BITS if mask & bit]
-    if not vanilla and hasattr(obj, "element"):
+        out = [label for bit, label in ABILITY_ELEMENT_BITS if mask & bit]
+    elif not vanilla and hasattr(obj, "element"):
         mask = int(getattr(obj, "element", 0))
-        return [label for bit, label in ABILITY_ELEMENT_BITS if mask & bit]
-    if hasattr(obj, "get_bit"):
-        out: List[str] = []
+        out = [label for bit, label in ABILITY_ELEMENT_BITS if mask & bit]
+    elif hasattr(obj, "get_bit"):
         for _, label in ABILITY_ELEMENT_BITS:
             try:
                 if obj.get_bit(label.lower()):
                     out.append(label)
             except Exception:
                 pass
-        return out
-    return []
+    if unknown2 is not None and (int(unknown2) & 0x01):
+        out.append("Death")
+    return out
+
+
+def decode_ability_elements(element_mask: int, unknown2: int = 0) -> List[str]:
+    """Decode all 9 BoF3 ability elements (8-bit ``element`` + ``unknown2`` bit 0 Death)."""
+    out = [label for bit, label in ABILITY_ELEMENT_BITS if int(element_mask) & bit]
+    if int(unknown2) & 0x01:
+        out.append("Death")
+    return out
+
+
+def decode_ability_targeting(misc: int) -> Dict[str, Any]:
+    """Decode ``AbilityObject.misc`` bits 4-7 into structured targeting metadata."""
+    m = int(misc)
+    target_all = bool(m & 0x10)
+    enemy_default = bool(m & 0x20)
+    selectable = bool(m & 0x40)
+    both_sides = bool(m & 0x80)
+
+    if not selectable and both_sides and target_all:
+        side = "both"
+        scope = "all"
+        switchable = False
+        label = "All (Both Sides)"
+    elif not selectable and not enemy_default and not target_all and not both_sides:
+        side = "self"
+        scope = "self"
+        switchable = False
+        label = "Self"
+    elif enemy_default:
+        side = "enemy"
+        scope = "all" if target_all else "single"
+        switchable = bool(selectable and both_sides)
+        label = "All Enemies" if target_all else "Single Enemy"
+    else:
+        side = "ally"
+        scope = "all" if target_all else "single"
+        switchable = bool(selectable and both_sides)
+        label = "All Allies" if target_all else "Single Ally"
+
+    return {
+        "side": side,
+        "scope": scope,
+        "selectable": selectable,
+        "switchable": switchable,
+        "label": label,
+    }
+
+
+def decode_ability_usability(misc: int) -> Dict[str, Any]:
+    """Decode ``AbilityObject.misc`` bits 0-1 into field/battle usability."""
+    m = int(misc)
+    field = bool(m & 0x01)
+    battle = bool(m & 0x02)
+    if field and battle:
+        label = "Field + Battle"
+    elif field:
+        label = "Field"
+    elif battle:
+        label = "Battle"
+    else:
+        label = "None"
+    return {
+        "battle": battle,
+        "field": field,
+        "label": label,
+    }
+
+
+def decode_ability_flags(misc: int, skill_type: int, unknown2: int) -> Dict[str, Any]:
+    """Decode combat & classification flags from ``misc``, ``skill_type``, ``unknown2``."""
+    m = int(misc) & 0xFF
+    st = int(skill_type) & 0xFF
+    u2 = int(unknown2) & 0xFF
+    decoded: List[str] = []
+    if u2 & 0x04:
+        decoded.append("Magic")
+    if u2 & 0x08:
+        decoded.append("Physical")
+    if m & 0x01:
+        decoded.append("Field-Usable")
+    if (m & 0xC0) == 0xC0:
+        decoded.append("Switchable")
+    return {
+        "raw_misc": m,
+        "raw_skill_type": st,
+        "raw_unknown2": u2,
+        "decoded": decoded,
+    }
+
+
+def _ability_unknown2(ab: Any, *, vanilla: bool) -> int:
+    old_data = getattr(ab, "old_data", {})
+    if vanilla:
+        if "unknown2" in old_data:
+            return int(old_data["unknown2"]) & 0xFF
+        u2 = 0x02 if _ability_is_examinable(ab, vanilla=True) else 0x00
+        if old_data.get("death"):
+            u2 |= 0x01
+        return u2
+    if hasattr(ab, "unknown2"):
+        return int(getattr(ab, "unknown2", 0)) & 0xFF
+    u2 = 0x02 if _ability_is_examinable(ab, vanilla=False) else 0x00
+    if getattr(ab, "death", False):
+        u2 |= 0x01
+    return u2
+
+
+def _decode_ability_slot(
+    ab: Any,
+    *,
+    vanilla: bool,
+    help_strings: Mapping[int, str],
+) -> Dict[str, Any]:
+    idx = int(ab.index)
+    old_data = getattr(ab, "old_data", {})
+    raw_name = (getattr(ab, "old_name", None) if vanilla else None) or getattr(
+        ab, "name", ""
+    )
+    name = str(raw_name).strip()
+    ex = _ability_is_examinable(ab, vanilla=vanilla)
+    cost = (
+        int(old_data.get("cost", getattr(ab, "cost", 0)))
+        if vanilla
+        else int(getattr(ab, "cost", 0))
+    )
+    power_raw = (
+        int(old_data.get("power", getattr(ab, "power", 0)))
+        if vanilla
+        else int(getattr(ab, "power", 0))
+    ) & 0xFF
+    power_val = _to_signed_int8(power_raw)
+    raw_stype = (
+        int(old_data.get("skill_type", getattr(ab, "skill_type", 3)))
+        if vanilla
+        else int(getattr(ab, "skill_type", 3))
+    ) & 0xFF
+    stype_bucket = raw_stype & 0x03
+    learn_code = (raw_stype >> 4) & 0x0F
+    misc_val = (
+        int(old_data.get("misc", getattr(ab, "misc", 0)))
+        if vanilla
+        else int(getattr(ab, "misc", 0))
+    ) & 0xFF
+    unk2 = _ability_unknown2(ab, vanilla=vanilla)
+    unk3 = (
+        int(old_data.get("unknown3", getattr(ab, "unknown3", 0)))
+        if vanilla
+        else int(getattr(ab, "unknown3", 0))
+    ) & 0xFFFF
+
+    elements = _decode_element_bits(ab, vanilla=vanilla, unknown2=unk2)
+    targeting = decode_ability_targeting(misc_val)
+    usability = decode_ability_usability(misc_val)
+    flags = decode_ability_flags(misc_val, raw_stype, unk2)
+    category = _SKILL_TYPE_LABELS.get(stype_bucket, "Skill")
+    role_lbl = "Examine/Master" if ex else "Level-up"
+
+    if ex:
+        tier_meta = ABILITY_LEARN_TIERS.get(
+            learn_code,
+            {"label": f"Tier {learn_code}", "rate": "Unknown", "peco_rate": "Unknown"},
+        )
+        learn_tier_info: Optional[Dict[str, Any]] = {
+            "code": learn_code,
+            "label": tier_meta["label"],
+            "rate": tier_meta["rate"],
+            "peco_rate": tier_meta["peco_rate"],
+        }
+        learn_tier: Optional[str] = tier_meta["label"]
+    else:
+        learn_tier_info = None
+        learn_tier = None
+
+    desc_idx = unk3 & 0x0FFF
+    desc_text = help_strings.get(desc_idx, "").strip() if unk3 else ""
+    description = desc_text or None
+    description_id = f"0x{unk3:04X}" if unk3 else None
+
+    return {
+        "slot": f"0x{idx:02X}",
+        "slot_id": idx,
+        "role": role_lbl,
+        "name": name,
+        "ap": cost,
+        "power": power_val,
+        "power_raw": power_raw,
+        "power_signed": power_val < 0,
+        "category": category,
+        "elements": elements,
+        "element": ", ".join(elements) if elements else "Physical / None",
+        "target": targeting["label"],
+        "targeting": targeting,
+        "usability": usability,
+        "examinable": ex,
+        "learn_tier": learn_tier,
+        "learn_tier_info": learn_tier_info,
+        "flags": flags,
+        "description_id": description_id,
+        "description": description,
+    }
 
 
 def _decode_equip_names(mask: int) -> List[str]:
@@ -1434,14 +1685,20 @@ def _extract_abilities(
     tables: Mapping[str, Sequence[Any]],
     *,
     vanilla: bool,
+    help_strings: Optional[Mapping[int, str]] = None,
+    mechanics_map: Optional[Mapping[str, Dict[str, Any]]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
     """Merge duplicate ROM ability slots (level-up vs examine/Master) into canonical records."""
     abilities = tables.get("abilities", ())
     if not abilities:
         return [], {}
 
+    help_map = help_strings or {}
+    mech_map = mechanics_map if mechanics_map is not None else load_ability_mechanics()
+
     grouped: Dict[str, List[Any]] = {}
     canonical_display: Dict[str, str] = {}
+    vanilla_display: Dict[str, str] = {}
 
     for ab in sorted(abilities, key=lambda a: int(a.index)):
         idx = int(ab.index)
@@ -1453,83 +1710,142 @@ def _extract_abilities(
         name = str(raw_name).strip()
         if _is_dummy_name(name):
             continue
-        key = name.lower()
-        grouped.setdefault(key, []).append(ab)
-        if key not in canonical_display:
-            canonical_display[key] = name
+        old_raw = getattr(ab, "old_name", None) or name
+        old_clean = str(old_raw).strip()
+        # Group by vanilla identity when available so abilonym renames preserve dual-slot pairing
+        group_key = old_clean.lower() if (not vanilla and not _is_dummy_name(old_clean)) else name.lower()
+        grouped.setdefault(group_key, []).append(ab)
+        if group_key not in canonical_display:
+            canonical_display[group_key] = name
+        if group_key not in vanilla_display:
+            vanilla_display[group_key] = old_clean
 
     records_list: List[Dict[str, Any]] = []
     records_by_id: Dict[str, Dict[str, Any]] = {}
 
     for key in sorted(grouped, key=lambda k: canonical_display[k].lower()):
-        slots = grouped[key]
+        raw_slots = grouped[key]
         name = canonical_display[key]
+        vanilla_name = vanilla_display[key]
         ab_id = slugify(name)
+        van_id = slugify(vanilla_name)
 
-        merged_slots: List[str] = []
-        merged_slot_ids: List[int] = []
-        ap_val = 0
-        power_val = 0
-        elements: List[str] = []
-        target = "Ally / Self"
-        any_examinable = False
-        chosen_category = "Skill"
-        any_changed = False
+        decoded_slots: List[Dict[str, Any]] = []
+        vanilla_slots: List[Dict[str, Any]] = []
 
-        for ab in slots:
-            idx = int(ab.index)
-            old_data = getattr(ab, "old_data", {})
-            ex = _ability_is_examinable(ab, vanilla=vanilla)
-            old_ex = _ability_is_examinable(ab, vanilla=True)
-            cost = int(old_data.get("cost", 0)) if vanilla else int(getattr(ab, "cost", 0))
-            pwr = int(old_data.get("power", 0)) if vanilla else int(getattr(ab, "power", 0))
-            stype = (
-                int(old_data.get("skill_type", 3)) if vanilla else int(getattr(ab, "skill_type", 3))
-            ) & 0x03
-            old_stype = int(old_data.get("skill_type", stype)) & 0x03
+        for ab in raw_slots:
+            cur_slot = _decode_ability_slot(ab, vanilla=vanilla, help_strings=help_map)
+            if not vanilla:
+                van_slot = _decode_ability_slot(ab, vanilla=True, help_strings=help_map)
+                slot_diffs = [
+                    f for f in _ABILITY_DIFF_FIELDS if cur_slot[f] != van_slot[f]
+                ]
+                cur_slot["changed"] = bool(slot_diffs)
+                cur_slot["changed_fields"] = slot_diffs
+                vanilla_slots.append(van_slot)
+            else:
+                cur_slot["changed"] = False
+                cur_slot["changed_fields"] = []
+            decoded_slots.append(cur_slot)
 
-            role_lbl = "Examine/Master" if ex else "Level-up"
-            merged_slots.append(f"0x{idx:02X} ({role_lbl})")
-            merged_slot_ids.append(idx)
+        def _summarize(slot_list: List[Dict[str, Any]]) -> Dict[str, Any]:
+            primary = next(
+                (s for s in slot_list if not s["examinable"]), slot_list[0]
+            )
+            cat_slot = next(
+                (s for s in slot_list if s["category"] != "Skill"), primary
+            )
+            tier_slot = next(
+                (s for s in slot_list if s["learn_tier"] is not None), None
+            )
+            desc_slot = next(
+                (s for s in slot_list if s["description"]),
+                next((s for s in slot_list if s["description_id"]), primary),
+            )
+            merged_elems: List[str] = []
+            for s in slot_list:
+                for el in s["elements"]:
+                    if el not in merged_elems:
+                        merged_elems.append(el)
+            return {
+                "name": primary["name"],
+                "ap": primary["ap"],
+                "power": primary["power"],
+                "power_raw": primary["power_raw"],
+                "power_signed": primary["power_signed"],
+                "category": cat_slot["category"],
+                "elements": merged_elems,
+                "element": ", ".join(merged_elems) if merged_elems else "Physical / None",
+                "target": primary["target"],
+                "targeting": primary["targeting"],
+                "usability": primary["usability"],
+                "examinable": any(s["examinable"] for s in slot_list),
+                "learn_tier": tier_slot["learn_tier"] if tier_slot else None,
+                "learn_tier_info": tier_slot["learn_tier_info"] if tier_slot else None,
+                "flags": primary["flags"],
+                "description_id": desc_slot["description_id"],
+                "description": desc_slot["description"],
+            }
 
-            if cost > 0 and ap_val == 0:
-                ap_val = cost
-            if pwr > power_val:
-                power_val = pwr
-            for el in _decode_element_bits(ab, vanilla=vanilla):
-                if el not in elements:
-                    elements.append(el)
-            misc_val = int(old_data.get("misc", 0)) if vanilla else int(getattr(ab, "misc", 0))
-            if misc_val & 0x20:
-                target = "Enemy"
-            if ex:
-                any_examinable = True
-            if stype in (0, 1, 2) and chosen_category == "Skill":
-                chosen_category = _SKILL_TYPE_LABELS[stype]
-            if not vanilla and (ex != old_ex or stype != old_stype):
-                any_changed = True
+        summary = _summarize(decoded_slots)
+        merged_slots = [f"{s['slot']} ({s['role']})" for s in decoded_slots]
+        merged_slot_ids = [s["slot_id"] for s in decoded_slots]
 
-        if chosen_category == "Skill":
-            if target == "Enemy":
-                chosen_category = "Attack"
-            elif "Psionic" in elements or "Status" in elements:
-                chosen_category = "Assist"
+        # Layer 3 lookup prefers vanilla slug so abilonym renames retain battle-code mechanics
+        raw_mech = mech_map.get(van_id) or mech_map.get(ab_id)
+        mechanics = (
+            {
+                "formula_class": raw_mech.get("formula_class"),
+                "formula": raw_mech.get("formula"),
+                "formula_eval": raw_mech.get("formula_eval"),
+                "scaling": raw_mech.get("scaling"),
+                "hits": raw_mech.get("hits"),
+                "effects": list(raw_mech.get("effects") or ()),
+                "notes": raw_mech.get("notes"),
+                "validated": bool(raw_mech.get("validated", False)),
+            }
+            if raw_mech
+            else None
+        )
 
         entry: Dict[str, Any] = {
             "id": ab_id,
             "name": name,
-            "ap": ap_val,
-            "power": power_val,
-            "category": chosen_category,
-            "element": ", ".join(elements) if elements else "Physical / None",
-            "elements": elements,
-            "target": target,
-            "examinable": any_examinable,
+            "ap": summary["ap"],
+            "power": summary["power"],
+            "power_raw": summary["power_raw"],
+            "power_signed": summary["power_signed"],
+            "category": summary["category"],
+            "element": summary["element"],
+            "elements": summary["elements"],
+            "target": summary["target"],
+            "targeting": summary["targeting"],
+            "usability": summary["usability"],
+            "examinable": summary["examinable"],
+            "learn_tier": summary["learn_tier"],
+            "learn_tier_info": summary["learn_tier_info"],
+            "flags": summary["flags"],
+            "description_id": summary["description_id"],
+            "description": summary["description"],
+            "mechanics": mechanics,
             "merged_slots": merged_slots,
             "merged_slot_ids": merged_slot_ids,
+            "slots": decoded_slots,
         }
         if not vanilla:
-            entry["changed"] = any_changed
+            if van_id != ab_id:
+                entry["vanilla_id"] = van_id
+                entry["vanilla_name"] = vanilla_name
+            van_summary = _summarize(vanilla_slots)
+            changed_fields = [
+                f for f in _ABILITY_DIFF_FIELDS if summary[f] != van_summary[f]
+            ]
+            for s in decoded_slots:
+                for sf in s["changed_fields"]:
+                    if sf not in changed_fields:
+                        changed_fields.append(sf)
+            entry["changed"] = bool(changed_fields)
+            entry["changed_fields"] = changed_fields
             records_list.append(entry)
         records_by_id[ab_id] = entry
 
@@ -1649,11 +1965,42 @@ def _extract_equipment(
 # ---------------------------------------------------------------------------
 
 
+def _resolve_help_strings(
+    *,
+    first_emi_bytes: Optional[bytes] = None,
+    ability_descriptions: Optional[Mapping[int, str]] = None,
+) -> Tuple[Dict[int, str], Dict[str, Any]]:
+    if ability_descriptions is not None:
+        resolved = {int(k): str(v) for k, v in ability_descriptions.items()}
+        return resolved, {
+            "found": bool(resolved),
+            "table_offset": None,
+            "entry_count": len(resolved),
+            "status": "provided",
+        }
+    if first_emi_bytes is not None:
+        strings, meta = extract_first_emi_help_strings(first_emi_bytes)
+        if not meta.get("found"):
+            print(
+                f"Companion Wiki: FIRST.EMI ability help table not detected ({meta.get('status')}); "
+                "degrading gracefully without in-game descriptions."
+            )
+        return strings, meta
+    return {}, {
+        "found": False,
+        "table_offset": None,
+        "entry_count": 0,
+        "status": "not_supplied",
+    }
+
+
 def build_vanilla_baseline(
     *,
     rom_version: str,
     tables: Optional[Mapping[str, Sequence[Any]]] = None,
     configs: Optional[Mapping[str, Any]] = None,
+    first_emi_bytes: Optional[bytes] = None,
+    ability_descriptions: Optional[Mapping[int, str]] = None,
 ) -> Dict[str, Any]:
     """Extract an unmodified Vanilla Baseline snapshot from ROM TableObjects' ``old_data``."""
     tbls = tables or {}
@@ -1661,6 +2008,14 @@ def build_vanilla_baseline(
     equip_catalog = cfgs.get("equipment_catalog")
     if equip_catalog is None and (tbls.get("weapons") or tbls.get("armors")):
         equip_catalog = load_equipment_categories()
+
+    help_strings, first_emi_meta = _resolve_help_strings(
+        first_emi_bytes=first_emi_bytes,
+        ability_descriptions=ability_descriptions,
+    )
+    mechanics_map = cfgs.get("ability_mechanics")
+    if mechanics_map is None:
+        mechanics_map = load_ability_mechanics()
 
     _, characters_by_id = _extract_characters(
         tbls, vanilla=True, equip_catalog=equip_catalog
@@ -1671,13 +2026,20 @@ def build_vanilla_baseline(
     _, manillos_by_id = _extract_manillos(tbls, vanilla=True)
     _, chests_by_id = _extract_chests(tbls, cfgs, vanilla=True)
     _, monsters_by_slot = _extract_monsters(tbls, cfgs, vanilla=True)
-    _, abilities_by_id = _extract_abilities(tbls, vanilla=True)
+    _, abilities_by_id = _extract_abilities(
+        tbls,
+        vanilla=True,
+        help_strings=help_strings,
+        mechanics_map=mechanics_map,
+    )
     _, equipment_by_id = _extract_equipment(tbls, cfgs, vanilla=True)
 
     return {
         "schema_version": SCHEMA_VERSION,
+        "abilities_schema": ABILITIES_SCHEMA_VERSION,
         "rom_version": str(rom_version),
         "extracted_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "first_emi_descriptions": first_emi_meta,
         "categories": {
             "masters": masters_by_id,
             "characters": characters_by_id,
@@ -1734,6 +2096,8 @@ def build_seed_manifest(
     configs: Optional[Mapping[str, Any]] = None,
     assignments: Optional[Mapping[str, Any]] = None,
     guardrail_report: Optional[Any] = None,
+    first_emi_bytes: Optional[bytes] = None,
+    ability_descriptions: Optional[Mapping[int, str]] = None,
 ) -> Dict[str, Any]:
     """Build a versioned Seed Manifest dictionary for a single randomizer Run."""
     tbls = tables or {}
@@ -1742,6 +2106,14 @@ def build_seed_manifest(
     equip_catalog = cfgs.get("equipment_catalog")
     if equip_catalog is None:
         equip_catalog = load_equipment_categories()
+
+    help_strings, _ = _resolve_help_strings(
+        first_emi_bytes=first_emi_bytes,
+        ability_descriptions=ability_descriptions,
+    )
+    mechanics_map = cfgs.get("ability_mechanics")
+    if mechanics_map is None:
+        mechanics_map = load_ability_mechanics()
 
     norm_flags = "".join(sorted(set(str(flags or "").strip().lower())))
     display_version = str(version) if str(version).startswith("v") else f"v{version}"
@@ -1772,7 +2144,12 @@ def build_seed_manifest(
     monsters_list, _ = _extract_monsters(
         tbls, cfgs, vanilla=False, guardrails_data=guardrails_data
     )
-    abilities_list, _ = _extract_abilities(tbls, vanilla=False)
+    abilities_list, _ = _extract_abilities(
+        tbls,
+        vanilla=False,
+        help_strings=help_strings,
+        mechanics_map=mechanics_map,
+    )
     equipment_list, _ = _extract_equipment(tbls, cfgs, vanilla=False)
 
     return {
@@ -1818,6 +2195,8 @@ def _ensure_vanilla_baseline(
     tables: Optional[Mapping[str, Sequence[Any]]],
     configs: Optional[Mapping[str, Any]],
     force_refresh: bool = False,
+    first_emi_bytes: Optional[bytes] = None,
+    ability_descriptions: Optional[Mapping[int, str]] = None,
 ) -> Tuple[Path, Path]:
     """Cache the per-ROM-revision Vanilla Baseline (JSON + classic JS wrapper)."""
     stem = _baseline_filename_stem(rom_version)
@@ -1833,6 +2212,11 @@ def _ensure_vanilla_baseline(
                 not isinstance(cached_payload, dict)
                 or cached_payload.get("schema_version") != SCHEMA_VERSION
                 or cached_payload.get("rom_version") != str(rom_version)
+                or int(cached_payload.get("abilities_schema", 1)) < ABILITIES_SCHEMA_VERSION
+            ):
+                needs_extract = True
+            elif (first_emi_bytes is not None or ability_descriptions is not None) and not (
+                (cached_payload.get("first_emi_descriptions") or {}).get("found")
             ):
                 needs_extract = True
         except (OSError, json.JSONDecodeError):
@@ -1843,6 +2227,8 @@ def _ensure_vanilla_baseline(
             rom_version=rom_version,
             tables=tables,
             configs=configs,
+            first_emi_bytes=first_emi_bytes,
+            ability_descriptions=ability_descriptions,
         )
         json_path.write_text(
             json.dumps(cached_payload, indent=2, ensure_ascii=False) + "\n",
@@ -1979,6 +2365,8 @@ def export_companion_wiki_run(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     wiki_html_path: Path = DEFAULT_WIKI_HTML_PATH,
     refresh_baseline: bool = False,
+    first_emi_bytes: Optional[bytes] = None,
+    ability_descriptions: Optional[Mapping[int, str]] = None,
 ) -> ExportResult:
     """Top-level Companion Wiki exporter entry point invoked after each randomizer Run."""
     out_dir = Path(output_dir)
@@ -2002,6 +2390,8 @@ def export_companion_wiki_run(
         tables=tables,
         configs=configs,
         force_refresh=refresh_baseline,
+        first_emi_bytes=first_emi_bytes,
+        ability_descriptions=ability_descriptions,
     )
 
     manifest = build_seed_manifest(
@@ -2020,6 +2410,8 @@ def export_companion_wiki_run(
         configs=configs,
         assignments=assignments,
         guardrail_report=guardrail_report,
+        first_emi_bytes=first_emi_bytes,
+        ability_descriptions=ability_descriptions,
     )
 
     manifest_json_path = seeds_dir / f"{run_id}.json"
