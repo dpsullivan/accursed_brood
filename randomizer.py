@@ -6,7 +6,7 @@ from randomtools.utils import (
     classproperty, cached_property, utilrandom as random)
 from randomtools.interface import (
     run_interface, clean_and_write, finish_interface,
-    get_activated_codes, get_flags, get_outfile)
+    get_activated_codes, get_flags, get_outfile, get_sourcefile)
 from genepool.class_assigner import (
     assign_archetypes, assign_vanilla_role_swap,
     format_archetype_spoiler, format_vanilla_swap_spoiler)
@@ -2404,6 +2404,7 @@ def export_wiki_manifest():
         assignments=assignments,
         guardrail_report=GUARDRAIL_REPORT,
         first_emi_bytes=_read_first_emi_readonly(),
+        rom_path=get_sourcefile(),
     )
 
 

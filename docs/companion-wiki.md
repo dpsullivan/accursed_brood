@@ -15,7 +15,7 @@ The Companion Wiki is a zero-build, zero-server static single-page application d
 - **Entry point & directory layout**:
   - `wiki.html` lives at the repository root so `output/` remains a strict child path. Chrome, Edge, and Firefox allow classic `<script>` loading of relative child paths under `file://`.
   - Static frontend assets live under `wiki/` (`styles.css`, `data.js`, `render.js`, `app.js`).
-  - Local generated data lives under gitignored `output/` (`output/vanilla_baseline_<rom_version>.{json,js}`, `output/seeds/<run_id>.{json,js}`, `output/seeds/registry.js`).
+  - Local generated data lives under gitignored `output/` (`output/vanilla_baseline_<rom_version>.{json,js}`, `output/sprites/<rom_version>/manifest.{json,js}` + PNG sprite sheets, `output/seeds/<run_id>.{json,js}`, `output/seeds/registry.js`).
 - **Strict zero-dependency frontend rules**:
   - Use classic `<script>` tags only. Never use `<script type="module">` or ES `import`/`export` syntax (blocked by browser CORS rules over `file://`).
   - Never use `fetch()` or `XMLHttpRequest` for local files. Auto-discovery uses classic `<script>` wrappers calling `window.__ACCURSED_BROOD_WIKI__`.
@@ -40,12 +40,13 @@ Backend export is owned by `genepool/companion_wiki.py` (single top-level entry 
 - Each Run's deterministic `run_id` has the form `run_<seed>_<preset>_v<version>_<opt_hash>`, where `<opt_hash>` is an 8-character SHA-256 digest of the canonical option set (ROM revision, randomizer version, preset, normalized flags, randomness, difficulty, class mode, master kits, gene mode, EXP/Zenny/Drop multipliers, guardrail flags, and activated codes).
 - Re-running the exact same Seed and option set overwrites that Run's Seed Manifest in place without duplicating registry entries or invalidating **Checklist** progress stored under `run_id`. Changing any option, preset, or ROM revision produces a distinct `run_id`.
 
-### Per-ROM-Revision Vanilla Baseline Caching
+### Per-ROM-Revision Vanilla Baseline & Sprite Caching
 - Per ADR 0001, unmodified ROM values are extracted from each `TableObject`'s retained `old_data` during a local Run and cached per ROM revision under `output/vanilla_baseline_<rom_version>.json` (+ `.js` classic script wrapper).
-- Never parse plain-text Spoiler Logs and never commit ROM-derived Vanilla Baseline tables into git.
+- Monster battle sprites and multi-frame animations are extracted directly from the PSX ROM by `genepool/bof3_sprites.py` (automatically on local runs when `rom_path` is available, or via `python -m genepool.bof3_sprites <rom.bin>`) and cached under gitignored `output/sprites/<rom_version>/` (`manifest.json`, `manifest.js`, and horizontal PNG sprite sheets). When no local sprite cache is present, the Bestiary degrades cleanly without broken images.
+- Never parse plain-text Spoiler Logs and never commit ROM-derived Vanilla Baseline tables or sprite sheets into git.
 
 ### Auto-Healing Local Script Registry
-- On every Run, `rebuild_seed_registry()` scans `output/seeds/*.json`, sorts valid Runs newest-first, removes orphaned `.js` wrappers whose `.json` was manually deleted, discovers cached Vanilla Baselines, and regenerates `output/seeds/registry.js`.
+- On every Run, `rebuild_seed_registry()` scans `output/seeds/*.json`, sorts valid Runs newest-first, removes orphaned `.js` wrappers whose `.json` was manually deleted, discovers cached Vanilla Baselines and Monster Sprite manifests (`output/sprites/*/manifest.json`), and regenerates `output/seeds/registry.js`.
 
 ### ROM Normalization Guarantees (Data Layer)
 All raw PS1 ROM cleanup happens in `genepool/companion_wiki.py` so frontend rendering remains deterministic and simple:
@@ -119,7 +120,7 @@ Run the Companion Wiki verification checks **on demand**:
 Run with standard library Python (no ROM or third-party dependencies required):
 
 ```bash
-python -m unittest tests/test_companion_wiki.py tests/test_options.py -v
+python -m unittest tests/test_bof3_sprites.py tests/test_companion_wiki.py tests/test_options.py -v
 ```
 
 For full regression verification before a PR/release:

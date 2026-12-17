@@ -13,6 +13,7 @@
     runsList: [],        // Ordered list of run metadata entries (local + external)
     manifestsById: {},   // run_id -> full Seed Manifest object
     baselinesByRom: {},  // rom_version -> Vanilla Baseline object
+    spritesByRom: {},    // rom_version -> Monster Sprites manifest object
     failedScripts: {},   // script_path -> true
     loadingScripts: {},  // script_path -> Array<callback>
     externalRunIds: {}   // run_id -> true
@@ -42,7 +43,8 @@
       searchQuery: '',
       expandedGuardrails: false,
       listQuery: ''
-    }
+    },
+    spriteUi: {}         // monsterId -> { animIndex, playing, mirror, zoom, stepIdx, elapsedMs }
   };
 
   function safeStorageGet(key) {
@@ -175,6 +177,26 @@
     });
   }
 
+  function spritesScriptPathFor(romVersion) {
+    if (!romVersion) return null;
+    if (store.registry && store.registry.sprites && store.registry.sprites[romVersion]) {
+      return store.registry.sprites[romVersion];
+    }
+    var safe = String(romVersion).replace(/[^a-zA-Z0-9_.-]+/g, '_');
+    return 'output/sprites/' + safe + '/manifest.js';
+  }
+
+  function ensureSpritesLoaded(romVersion, done) {
+    if (!romVersion || store.spritesByRom[romVersion]) {
+      done(!!store.spritesByRom[romVersion]);
+      return;
+    }
+    var path = spritesScriptPathFor(romVersion);
+    loadClassicScript(path, function () {
+      done(!!store.spritesByRom[romVersion]);
+    });
+  }
+
   function selectRun(runId) {
     if (!runId) {
       state.runId = null;
@@ -192,6 +214,9 @@
       state.loadingRun = false;
       ensureBaselineLoaded(existing.rom_version, function () {
         updateRunBaselineFlags();
+        render();
+      });
+      ensureSpritesLoaded(existing.rom_version, function () {
         render();
       });
       render();
@@ -215,6 +240,9 @@
       var loaded = store.manifestsById[runId];
       ensureBaselineLoaded(loaded.rom_version, function () {
         updateRunBaselineFlags();
+        render();
+      });
+      ensureSpritesLoaded(loaded.rom_version, function () {
         render();
       });
       render();
@@ -393,6 +421,11 @@
     return store.baselinesByRom[manifest.rom_version] || null;
   }
 
+  function getActiveSprites(manifest) {
+    if (!manifest || !manifest.rom_version) return null;
+    return store.spritesByRom[manifest.rom_version] || null;
+  }
+
   function openBackupModal() {
     var run = getActiveManifest();
     if (!run) return;
@@ -504,6 +537,7 @@
   function buildContext() {
     var run = getActiveManifest();
     var baseline = getActiveBaseline(run);
+    var sprites = getActiveSprites(run);
     var crossLinks = run ? window.WikiData.buildCrossLinks(run) : { abilitySources: {}, itemSources: {} };
     var checklistStats = getChecklistStats(run);
 
@@ -512,6 +546,7 @@
       run: run,
       runs: store.runsList,
       baseline: baseline,
+      sprites: sprites,
       hasBaseline: !!baseline,
       isExternal: !!(run && store.externalRunIds[run.run_id]),
       categories: window.WikiData.CATEGORIES,
@@ -551,6 +586,121 @@
     };
   }
 
+  var spriteAnimRaf = null;
+  var spriteAnimLastTs = 0;
+  var activeSpriteStages = [];
+
+  function stopSpriteLoop() {
+    if (spriteAnimRaf !== null) {
+      window.cancelAnimationFrame(spriteAnimRaf);
+      spriteAnimRaf = null;
+    }
+    spriteAnimLastTs = 0;
+  }
+
+  function applySpriteStageFrame(stageInfo) {
+    var ui = stageInfo.ui;
+    var anim = stageInfo.anim;
+    var steps = anim.steps && anim.steps.length ? anim.steps : [[0, 120]];
+    var step = steps[ui.stepIdx % steps.length] || [0, 120];
+    var localFrame = ui.playing ? step[0] : (ui.pausedFrame != null ? ui.pausedFrame : step[0]);
+    if (localFrame >= anim.frames) localFrame = 0;
+    var zoom = ui.zoom || stageInfo.defaultZoom;
+    var xPx = -(localFrame * anim.width * zoom);
+    stageInfo.canvasEl.style.backgroundPosition = xPx + 'px 0px';
+    if (stageInfo.frameLabelEl) {
+      stageInfo.frameLabelEl.textContent = 'Frame ' + (localFrame + 1) + ' / ' + anim.frames;
+    }
+  }
+
+  function tickSpriteStages(ts) {
+    spriteAnimRaf = null;
+    if (document.hidden || !activeSpriteStages.length) {
+      spriteAnimLastTs = 0;
+      return;
+    }
+    var dt = spriteAnimLastTs ? Math.min(100, Math.max(0, ts - spriteAnimLastTs)) : 0;
+    spriteAnimLastTs = ts;
+    var anyPlaying = false;
+    for (var i = 0; i < activeSpriteStages.length; i++) {
+      var st = activeSpriteStages[i];
+      if (!st.canvasEl.isConnected) continue;
+      var ui = st.ui;
+      var anim = st.anim;
+      if (!ui.playing || anim.frames <= 1 || !anim.steps || !anim.steps.length) continue;
+      anyPlaying = true;
+      ui.elapsedMs += dt;
+      var curStep = anim.steps[ui.stepIdx % anim.steps.length];
+      var dur = (curStep && curStep[1]) ? curStep[1] : 100;
+      if (ui.elapsedMs >= dur) {
+        ui.elapsedMs -= dur;
+        var nextIdx = ui.stepIdx + 1;
+        if (nextIdx >= anim.steps.length) {
+          nextIdx = (anim.loop_to != null && anim.loop_to >= 0 && anim.loop_to < anim.steps.length - 1) ? anim.loop_to : 0;
+        }
+        ui.stepIdx = nextIdx;
+        if (ui.elapsedMs > dur) ui.elapsedMs = 0;
+        applySpriteStageFrame(st);
+      }
+    }
+    if (anyPlaying) {
+      spriteAnimRaf = window.requestAnimationFrame(tickSpriteStages);
+    } else {
+      spriteAnimLastTs = 0;
+    }
+  }
+
+  function syncSpriteStages(root, ctx) {
+    stopSpriteLoop();
+    activeSpriteStages = [];
+    if (!ctx.sprites || !ctx.sprites.monsters) return;
+    var stageEls = root.querySelectorAll('[data-sprite-stage]');
+    if (!stageEls.length) return;
+    var needsLoop = false;
+
+    stageEls.forEach(function (stageEl) {
+      var mid = stageEl.getAttribute('data-monster-id');
+      var animIdx = Number(stageEl.getAttribute('data-anim-index')) || 0;
+      var defaultZoom = Number(stageEl.getAttribute('data-default-zoom')) || 1;
+      var sprite = ctx.sprites.monsters[mid];
+      if (!sprite || !sprite.animations || !sprite.animations[animIdx]) return;
+      var anim = sprite.animations[animIdx];
+      var ui = state.spriteUi[mid];
+      if (!ui) {
+        ui = state.spriteUi[mid] = {
+          animIndex: animIdx,
+          playing: anim.frames > 1,
+          mirror: false,
+          zoom: null,
+          stepIdx: 0,
+          elapsedMs: 0,
+          pausedFrame: 0
+        };
+      }
+      var canvasEl = stageEl.querySelector('[data-sprite-canvas]');
+      if (!canvasEl) return;
+      var frameLabelEl = stageEl.querySelector('[data-sprite-frame-label]');
+      var info = {
+        monsterId: mid,
+        anim: anim,
+        ui: ui,
+        defaultZoom: defaultZoom,
+        canvasEl: canvasEl,
+        frameLabelEl: frameLabelEl
+      };
+      applySpriteStageFrame(info);
+      activeSpriteStages.push(info);
+      if (ui.playing && anim.frames > 1) {
+        needsLoop = true;
+      }
+    });
+
+    if (needsLoop && !document.hidden) {
+      spriteAnimLastTs = 0;
+      spriteAnimRaf = window.requestAnimationFrame(tickSpriteStages);
+    }
+  }
+
   function render() {
     applyThemeBodyClass();
     var root = document.getElementById('wiki-root');
@@ -558,6 +708,7 @@
     var ctx = buildContext();
     root.innerHTML = window.WikiRender.render(ctx);
     bindEvents(root, ctx);
+    syncSpriteStages(root, ctx);
   }
 
   function bindEvents(root, ctx) {
@@ -591,6 +742,94 @@
     root.querySelectorAll('[data-copy-share]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         ctx.api.copyShareString();
+      });
+    });
+
+    root.querySelectorAll('[data-sprite-anim]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mid = btn.getAttribute('data-monster-id');
+        var idx = Number(btn.getAttribute('data-sprite-anim')) || 0;
+        var sprite = ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+        var anim = sprite && sprite.animations && sprite.animations[idx];
+        var prev = state.spriteUi[mid] || {};
+        state.spriteUi[mid] = {
+          animIndex: idx,
+          playing: !!(anim && anim.frames > 1),
+          mirror: !!prev.mirror,
+          zoom: prev.zoom || null,
+          stepIdx: 0,
+          elapsedMs: 0,
+          pausedFrame: 0
+        };
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-sprite-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mid = btn.getAttribute('data-monster-id');
+        var ui = state.spriteUi[mid];
+        var sprite = ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+        if (!ui || !sprite) return;
+        var anim = sprite.animations[ui.animIndex] || sprite.animations[0];
+        if (!anim || anim.frames <= 1) return;
+        if (ui.playing) {
+          var steps = anim.steps && anim.steps.length ? anim.steps : [[0, 120]];
+          var st = steps[ui.stepIdx % steps.length] || [0, 120];
+          ui.pausedFrame = st[0];
+          ui.playing = false;
+        } else {
+          ui.playing = true;
+          ui.elapsedMs = 0;
+        }
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-sprite-step]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mid = btn.getAttribute('data-monster-id');
+        var delta = Number(btn.getAttribute('data-sprite-step')) || 1;
+        var ui = state.spriteUi[mid];
+        var sprite = ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+        if (!ui || !sprite) return;
+        var anim = sprite.animations[ui.animIndex] || sprite.animations[0];
+        if (!anim || anim.frames <= 1) return;
+        var steps = anim.steps && anim.steps.length ? anim.steps : [[0, 120]];
+        var curStep = steps[ui.stepIdx % steps.length] || [0, 120];
+        var curFrame = ui.playing ? curStep[0] : (ui.pausedFrame != null ? ui.pausedFrame : curStep[0]);
+        var nextFrame = (curFrame + delta + anim.frames) % anim.frames;
+        ui.playing = false;
+        ui.pausedFrame = nextFrame;
+        ui.elapsedMs = 0;
+        for (var si = 0; si < steps.length; si++) {
+          if (steps[si][0] === nextFrame) {
+            ui.stepIdx = si;
+            break;
+          }
+        }
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-sprite-mirror]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mid = btn.getAttribute('data-monster-id');
+        var ui = state.spriteUi[mid];
+        if (!ui) return;
+        ui.mirror = !ui.mirror;
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-sprite-zoom]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mid = btn.getAttribute('data-monster-id');
+        var z = Number(btn.getAttribute('data-sprite-zoom')) || 1;
+        var ui = state.spriteUi[mid];
+        if (!ui) return;
+        ui.zoom = z;
+        render();
       });
     });
 
@@ -630,6 +869,15 @@
     updateRunBaselineFlags();
   };
 
+  bridge.registerSprites = function (sprites) {
+    if (!sprites || !sprites.rom_version) return;
+    store.spritesByRom[sprites.rom_version] = sprites;
+    var active = getActiveManifest();
+    if (active && active.rom_version === sprites.rom_version && !state.loadingRun) {
+      render();
+    }
+  };
+
   bridge.onRegistryMissing = function () {
     // Expected before any local randomizer Run has been generated
     if (!store.runsList.length) {
@@ -643,6 +891,15 @@
   bridge.getStore = function () { return store; };
 
   // Global event listeners
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      stopSpriteLoop();
+    } else if (activeSpriteStages.some(function (st) { return st.ui.playing && st.anim.frames > 1; })) {
+      spriteAnimLastTs = 0;
+      spriteAnimRaf = window.requestAnimationFrame(tickSpriteStages);
+    }
+  });
+
   window.addEventListener('hashchange', function () {
     syncRouteState(state.route.section, parseHash(window.location.hash));
     render();
