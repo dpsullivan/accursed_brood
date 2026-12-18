@@ -35,6 +35,7 @@ from genepool.rom_adapter import (
     apply_archetype_assignments, apply_vanilla_swap_assignments,
     capture_vanilla_snapshots)
 from genepool.schema import load_classes, load_equipment_categories
+from genepool.version import VERSION
 from collections import Counter, defaultdict
 from math import ceil
 from os import path
@@ -43,7 +44,6 @@ from sys import argv
 from traceback import format_exc
 
 
-VERSION = '1.0'
 ALL_OBJECTS = None
 CLASS_SPOILER_TEXT = None
 CLASS_ASSIGNMENTS = None

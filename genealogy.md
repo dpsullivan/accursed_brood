@@ -1,17 +1,65 @@
-# Genealogy - Versions
+# Genealogy — Dragon Form Capability Tracks
 
-## Current Version: Whelp
+This document is the living capability ledger for **Accursed Brood**, organized by five Breath of Fire III **Dragon Form tracks**.
 
-**Version:** Whelp (`v1.0`)  
-**Baseline:** Forked from abyssonym's *Breath of Fire 3 "The Vast and the Violent"* (`v3.0`)
+- **Baseline:** Forked from abyssonym's *Breath of Fire 3 "The Vast and the Violent"* (`v3.0`).
+- **Active version:** [`genepool/version.py`](genepool/version.py) (`VERSION`).
+- **Chronological release history:** [`CHANGELOG.md`](CHANGELOG.md).
 
-### Functionality
+| Track | Scope |
+| --- | --- |
+| **Whelp** | Infrastructure, ROM bug fixes, table reverse-engineering, tooling, docs, and tests |
+| **Dragon** | Core randomizer systems (`genepool`, classes, masters, genes, guardrails, presets, rewards) |
+| **Behemoth** | Companion Wiki (`wiki.html`, `wiki/`) and PS1 data/sprite extraction |
+| **Hybrid** | New mutation modes and experimental mechanics beyond core table shuffles |
+| **Kaiser** | Prepackaged multi-system overhaul presets and fundamental game rebalances |
 
-- **Structured Randomness & Named Presets:** Added curated `standard`, `fiesta`, and `chaos` presets (`data/presets.json`), a full `--flag` CLI option layer (with clean defaults < preset < code < CLI precedence), and copyable Share Strings for reproducing exact runs.
-- **Curated Class Modes & Growth Compiler:** Built the `genepool` class engine supporting 12 handcrafted **Archetypes** (`--class-mode archetypes`) and intact **Vanilla Role Swap** (`--class-mode roleswap`), complete with Lv 1–99 stat/spell compilation, join-level stat normalization, and aligned equipment permissions.
-- **Curated Master Kits:** Replaced scattershot Master rolls with thematically coherent Master Kits (`--master-kits`, `data/masters.json`) that respect PS1 menu text byte budgets (no `???` truncation), guarantee `Backhand` access, and prevent collisions with character level-up skills.
-- **Progression-Tiered Dragon Genes:** Added Early/Mid/Late tiered gene shuffling (`tiered`), controlled cross-tier surprises (`tiered_bleed`, guaranteeing early core elements and keeping `Failure` out of Early), and unrestricted shuffling (`flat`).
-- **Anti-Softlock Guardrails:** Introduced three toggleable, data-driven safety pillars enabled by default — **Crash Blacklist** (filters unsafe/crash-prone enemy AI skills), **Encounter Tier Clamping** (bounds Early/Mid/Late enemy stat and resistance variance while protecting scripted fights), and **Weapon Accessibility** (ensures affordable early/mid weapons for every active party member in accessible shops) — with full intervention reporting in spoiler logs.
-- **Pacing & Reward Multipliers:** Added safe battle EXP (`--exp-mult`), Zenny (`--zenny-mult`), and item drop rate (`--drop-mult`) scaling (plus flag-string shortcuts like `exp2x`, `zenny2x`, `turbo10x`).
-- **Zero-Server Companion Wiki (`wiki.html`):** Added automatic per-run **Seed Manifest** export and per-ROM **Vanilla Baseline** caching powering a zero-dependency `file://` SPA with multi-run switching, Spoiler Overview, 10 compendium categories with vanilla diffs, slide-over Inspector Drawer & Full-Page dossiers, `Ctrl+K` Command Palette, per-run Checklist (`localStorage` + JSON backup), Ryu/Teepo themes, and `--open-wiki`.
-- **Upstream PS1 Bug Fixes & Engineering Foundation:** Fixed upstream `LevelObject` stat-growth nibble packing, join-level `relevel_stats()` off-by-two math, `BaseStatsObject` cleanup bugs, prologue character (`Teepo`/`Whelp`) protection, and Redump Track 2 `.cue` preservation; added verified ROM table references (`docs/rom-tables.md`), domain docs/ADRs, modernized `README.md`, and a zero-ROM unit test suite.
+---
+
+## Whelp
+
+*Basic infrastructure, PS1 ROM correctness fixes, reverse-engineering documentation, tooling, and automated testing.*
+
+- **Upstream PS1 ROM Bug Fixes (`v1.0.0`):** Fixed upstream `LevelObject` stat-growth nibble packing, join-level `relevel_stats()` off-by-two math, `BaseStatsObject` cleanup, prologue character (`Teepo`/`Whelp`) protection, and Redump Track 2 `.cue` preservation.
+- **ROM Table & Domain Documentation (`v1.0.0`, `v1.1.0`):** Documented verified US PS1 ROM table layouts, offsets, and bitmasks (`docs/rom-tables.md`), updated `tables/struct_ability.txt` and `genepool/inspect_rom.py`, established canonical terminology (`GLOSSARY.md`), and recorded Companion Wiki architecture decisions (`docs/companion-wiki.md`, `docs/adr/`).
+- **Zero-ROM Stdlib Test Suite (`v1.0.0`–`v1.2.0`):** Built a pure-stdlib `unittest` suite under `tests/` covering growth compilation, join normalization, curated master kits, dragon genes, presets, options, guardrails, Companion Wiki exports, ability text decoding, sprite decoding, and version/doc sync.
+- **Versioning & Contributor Workflow (`v1.2.0`):** Established `genepool/version.py` as the single source of truth for 3-part SemVer `VERSION`, introduced `CHANGELOG.md` and Dragon Form track tagging, and documented architecture invariants and PR checklists in `AGENTS.md`.
+
+---
+
+## Dragon
+
+*Core randomizer engines, structured options, progression pacing, and safety guardrails.*
+
+- **Structured Randomness, Presets & Share Strings (`v1.0.0`):** Added curated `standard`, `fiesta`, and `chaos` presets (`data/presets.json`), a `--flag` CLI option layer (`defaults < preset < code < CLI`), and copyable Share Strings for exact seed reproduction.
+- **Curated Class Modes & Lv 1–99 Growth Compiler (`v1.0.0`):** Built the `genepool` class engine supporting 12 handcrafted **Archetypes** (`--class-mode archetypes`) and intact **Vanilla Role Swap** (`--class-mode roleswap`), with Lv 1–99 stat/spell compilation, join-level stat normalization, and aligned equipment permissions.
+- **Curated Master Kits (`v1.0.0`):** Replaced scattershot Master rolls with thematically coherent Master Kits (`--master-kits`, `data/masters.json`) that respect PS1 menu text byte budgets (no `???` truncation), guarantee `Backhand` access, and avoid collisions with character level-up skills.
+- **Progression-Tiered Dragon Genes (`v1.0.0`):** Added Early/Mid/Late tiered gene shuffling (`tiered`), controlled cross-tier surprises (`tiered_bleed`, keeping core early elements available and `Failure` out of Early), and unrestricted shuffling (`flat`).
+- **Anti-Softlock Guardrails (`v1.0.0`):** Enabled three data-driven safety pillars by default — **Crash Blacklist** (`--crash-guard`), **Encounter Tier Clamping** (`--tier-clamp`), and **Weapon Accessibility** (`--weapon-guard`) — with full intervention reporting in spoiler logs and Seed Manifests.
+- **Pacing & Reward Multipliers (`v1.0.0`):** Added safe uint16-clamped battle EXP (`--exp-mult`), Zenny (`--zenny-mult`), and item drop-rate exponent (`--drop-mult`) scaling, plus flag-string shortcuts (`exp2x`, `zenny2x`, `turbo10x`, etc.).
+
+---
+
+## Behemoth
+
+*Companion Wiki frontend, Seed Manifest / Vanilla Baseline contracts, and direct PS1 ROM asset extraction.*
+
+- **Zero-Server `file://` Companion Wiki (`v1.0.0`):** Added automatic per-run **Seed Manifest** export and per-ROM **Vanilla Baseline** caching (`genepool/companion_wiki.py`, `SCHEMA_VERSION = 1`) powering a zero-dependency `file://` SPA (`wiki.html`, `wiki/`) with multi-run switching, Spoiler Overview, 10 compendium categories with vanilla diffs, Slide-Over Inspector Drawer & Full-Page dossiers, `Ctrl+K` Command Palette, per-Run Checklist (`localStorage` + JSON backup), Ryu/Teepo themes, and `--open-wiki`.
+- **Three-Layer Ability Decoding & Diff UI (`v1.1.0`):** Upgraded Companion Wiki abilities (`ABILITIES_SCHEMA_VERSION = 3`) with **Layer 1** verbatim in-game help text from `BIN/ETC/FIRST.EMI` (`genepool/bof3_text.py`), **Layer 2** full 20-byte `AbilityObject` field decoding (`power`, all 9 elements including `Death`, targeting, usability, learn tier, flags), and **Layer 3** validated PS1 MIPS battle-code mechanics (`data/ability_mechanics.json`) rendered in upgraded Ability cards, Inspector Drawers, and side-by-side diffs.
+- **PSX Monster Battle Sprites & Animations (`v1.2.0`):** Added pure-stdlib extraction of PSX enemy battle sprites and multi-frame animations (`genepool/bof3_sprites.py`, `SPRITES_SCHEMA_VERSION = 1`) with per-ROM PNG sprite-sheet caching under `output/sprites/<rom_version>/` and animated sprite playback in the Companion Wiki Bestiary, Inspector Drawer, and Full-Page dossiers.
+
+---
+
+## Hybrid
+
+*New mutation modes and experimental mechanics beyond core table shuffles.*
+
+- *Planned track — no releases yet.* Reserved for fundamentally new randomization and mutation axes (e.g., new shuffle modes, gene-splicing mechanics, or enemy formation/system mutations).
+
+---
+
+## Kaiser
+
+*Prepackaged sets of mutations representing cohesive modes or fundamental game rebalances.*
+
+- *Planned track — no releases yet.* Reserved for curated, multi-system overhaul modes and full-game rebalances built atop `genepool` presets and mutation primitives.
