@@ -1030,3 +1030,111 @@ body.brood-chronicle.theme-teepo .bc-sprite-frame-meta {
   color: #a59dc0;
 }
 
+/* ============================================================================
+   DRAGON GENE COMBINATION MATRIX (#/dragon-forms)
+   ============================================================================ */
+.bc-gene-pill-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0;
+}
+.bc-gene-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 5px; cursor: pointer;
+  background: #f5f1e6; color: #4a3d30; border: 1.5px solid #b5ae92;
+  font-size: 11.5px; font-weight: 700; transition: all 0.12s;
+}
+.bc-gene-pill:hover { border-color: #1589c2; color: #0e6f9f; }
+.bc-gene-pill.is-collected {
+  background: #e4f4e8; color: #1f6333; border-color: #6ab581;
+}
+.bc-gene-pill.is-fixed { border-style: dashed; }
+.bc-gene-fixed-tag {
+  font-style: normal; font-size: 9.5px; text-transform: uppercase;
+  padding: 0 4px; border-radius: 3px; background: #efebf8; color: #4f3d7a;
+}
+
+.bc-df-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px; padding: 0 12px 4px;
+}
+.bc-df-card { margin-bottom: 0; display: flex; flex-direction: column; }
+.bc-df-card.status-craftable { border-color: #5ca673; }
+.bc-df-card.status-missing_one { border-color: #cfa946; }
+.bc-df-title-wrap { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; color: #2a1f18; }
+.bc-df-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: #544739; }
+.bc-df-notes { font-size: 11.5px; color: #655849; margin: 7px 0 2px; line-height: 1.4; }
+.bc-df-recipes { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.bc-df-recipe-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 5px 7px; border-radius: 4px; background: #f6f2e7; border: 1px solid #dfd8c3;
+}
+.bc-df-recipe-row.is-craftable { background: #e9f6ec; border-color: #9fd4ae; }
+.bc-df-recipe-row.is-near { background: #fdf7e4; border-color: #e3c878; }
+.bc-df-recipe-genes { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.bc-recipe-plus { font-size: 11px; color: #786a5a; font-weight: 700; }
+.bc-recipe-gene {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;
+}
+.bc-recipe-gene.collected {
+  background: #d9f2df; color: #1d5d30; border: 1px solid #88c99a;
+}
+.bc-recipe-gene.missing {
+  background: #fcfbf7; color: #655849; border: 1px dashed #a8a287; cursor: pointer;
+}
+button.bc-recipe-gene.missing:hover {
+  border-color: #1589c2; color: #0e6f9f; background: #eef7fc;
+}
+.bc-df-recipe-lbl { font-size: 10.8px; color: #655849; font-weight: 600; }
+
+/* Playable Party Sprite Thumbnails & Uncached Fallback Crests */
+.bc-char-crest {
+  width: 34px; height: 34px; flex-shrink: 0; border-radius: 6px;
+  display: inline-grid; place-items: center;
+  font-family: 'Palatino Linotype', Georgia, serif; font-weight: 800; font-size: 13px;
+  color: #fff; background: linear-gradient(135deg, #1589c2, #0e6493);
+  border: 1.5px solid #8f8b70; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.bc-char-crest.c-nina { background: linear-gradient(135deg, #c79a2b, #8f6b18); }
+.bc-char-crest.c-garr { background: linear-gradient(135deg, #b83b3b, #7d2121); }
+.bc-char-crest.c-rei { background: linear-gradient(135deg, #7448b8, #4d2c85); }
+.bc-char-crest.c-momo { background: linear-gradient(135deg, #c9558e, #8f2d5e); }
+.bc-char-crest.c-peco { background: linear-gradient(135deg, #358c4c, #1f5c2f); }
+.bc-party-thumb { width: 38px; height: 38px; }
+body.brood-chronicle.theme-teepo .bc-char-crest { border-color: #6b6887; }
+
+body.brood-chronicle.theme-teepo .bc-gene-pill {
+  background: #140f21; color: #b5add1; border-color: #4f486e;
+}
+body.brood-chronicle.theme-teepo .bc-gene-pill:hover {
+  border-color: #c594f5; color: #f2eefc;
+}
+body.brood-chronicle.theme-teepo .bc-gene-pill.is-collected {
+  background: rgba(71, 201, 124, 0.16); color: #7ae6a6; border-color: rgba(71, 201, 124, 0.5);
+}
+body.brood-chronicle.theme-teepo .bc-gene-fixed-tag {
+  background: rgba(197, 148, 245, 0.18); color: #dfbdfa;
+}
+body.brood-chronicle.theme-teepo .bc-df-title-wrap { color: #f2eefc; }
+body.brood-chronicle.theme-teepo .bc-df-meta,
+body.brood-chronicle.theme-teepo .bc-df-notes,
+body.brood-chronicle.theme-teepo .bc-df-recipe-lbl { color: #a59dc0; }
+body.brood-chronicle.theme-teepo .bc-df-card.status-craftable { border-color: rgba(71, 201, 124, 0.6); }
+body.brood-chronicle.theme-teepo .bc-df-card.status-missing_one { border-color: rgba(229, 184, 66, 0.55); }
+body.brood-chronicle.theme-teepo .bc-df-recipe-row { background: #140f21; border-color: #383154; }
+body.brood-chronicle.theme-teepo .bc-df-recipe-row.is-craftable {
+  background: rgba(71, 201, 124, 0.11); border-color: rgba(71, 201, 124, 0.4);
+}
+body.brood-chronicle.theme-teepo .bc-df-recipe-row.is-near {
+  background: rgba(229, 184, 66, 0.1); border-color: rgba(229, 184, 66, 0.38);
+}
+body.brood-chronicle.theme-teepo .bc-recipe-gene.collected {
+  background: rgba(71, 201, 124, 0.2); color: #84ebb0; border-color: rgba(71, 201, 124, 0.45);
+}
+body.brood-chronicle.theme-teepo .bc-recipe-gene.missing {
+  background: #1b142c; color: #a59dc0; border-color: #555172;
+}
+body.brood-chronicle.theme-teepo button.bc-recipe-gene.missing:hover {
+  border-color: #c594f5; color: #f2eefc; background: #291e42;
+}
+
+

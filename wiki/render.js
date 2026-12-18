@@ -157,14 +157,21 @@
         '<tr class="bc-clickable' + (selected ? ' selected' : '') + '" data-open-drawer="characters:' + api.esc(c.id) + '">' +
           '<td class="bc-slot-cell"><span class="bc-slot-num">' + (idx + 1) + '</span></td>' +
           '<td>' +
-            '<strong>' + api.esc(c.name) + '</strong> ' +
-            '<span class="bc-muted-sm">Lv' + api.esc(c.join_level) + '</span>' +
-            (c.weapons && c.weapons.length
-              ? '<div class="bc-sub-weapons">' + c.weapons.map(function (w) { return weaponIcon(w) + ' ' + api.esc(w); }).join(' · ') + '</div>'
-              : '') +
+            '<div class="bc-monster-name-cell">' +
+              renderPartyThumb(ctx, c) +
+              '<div>' +
+                '<strong>' + api.esc(c.name) + '</strong> ' +
+                '<span class="bc-muted-sm">Lv' + api.esc(c.join_level) + '</span>' +
+                (c.weapons && c.weapons.length
+                  ? '<div class="bc-sub-weapons">' + c.weapons.map(function (w) { return weaponIcon(w) + ' ' + api.esc(w); }).join(' · ') + '</div>'
+                  : '') +
+              '</div>' +
+            '</div>' +
           '</td>' +
           '<td>' +
-            '<span class="bc-cerulean"><strong>' + api.esc(c.class_name) + '</strong></span>' +
+            (c.primary_name && c.secondary_name
+              ? '<span class="bc-cerulean"><strong>' + api.esc(c.primary_name) + '</strong></span> <span class="bc-badge-lavender sm">/ ' + api.esc(c.secondary_name) + '</span>'
+              : '<span class="bc-cerulean"><strong>' + api.esc(c.class_name) + '</strong></span>') +
             '<div class="bc-muted-sm">' + api.esc(c.role || '') + ' · ' + curveLabel(c.curve) + '</div>' +
           '</td>' +
           '<td class="bc-mono">' + inlineDiff(c.lv40.hp, van ? van.lv40.hp : null, ctx.hasBaseline, api) + '</td>' +
@@ -297,6 +304,7 @@
               '<span>Masters: <strong>' + api.esc(opts.masters || 'legacy') + '</strong></span>' +
               '<span>Genes: <strong>' + api.esc(opts.genes || 'flat') + '</strong></span>' +
               '<span>Loot: <strong>' + api.esc(opts.loot_mode || 'flat') + '</strong></span>' +
+              '<span>Formations: <strong>' + api.esc(opts.formation_mode || 'vanilla') + (opts.formations && opts.formations.remixed ? ' (' + opts.formations.remixed + ' remixed)' : '') + '</strong></span>' +
               '<span>EXP <strong>' + formatMult(opts.exp_mult) + '</strong> · Zenny <strong>' + formatMult(opts.zenny_mult) + '</strong> · Drop <strong>' + formatMult(opts.drop_mult) + '</strong></span>' +
               '<span>Guardrails: <strong>' + (guard.crash ? 'Crash' : 'No-Crash') + ' / ' + (guard.tiers ? 'Tiers' : 'No-Tiers') + ' / ' + (guard.weapons ? 'Weapons' : 'No-Weapons') + '</strong></span>' +
             '</div>' +
@@ -374,8 +382,13 @@
                   return (
                     '<tr class="bc-clickable' + (selected ? ' selected' : '') + '" data-open-drawer="characters:' + api.esc(c.id) + '">' +
                       '<td class="bc-slot-cell"><span class="bc-slot-num">' + (idx + 1) + '</span></td>' +
-                      '<td><strong>' + api.esc(c.name) + '</strong> <span class="bc-muted-sm">Lv' + api.esc(c.join_level) + '</span></td>' +
-                      '<td><span class="bc-cerulean"><strong>' + api.esc(c.class_name) + '</strong></span> <span class="bc-muted-sm">· ' + curveLabel(c.curve) + '</span></td>' +
+                      '<td><div class="bc-monster-name-cell">' + renderPartyThumb(ctx, c) + '<div><strong>' + api.esc(c.name) + '</strong> <span class="bc-muted-sm">Lv' + api.esc(c.join_level) + '</span></div></div></td>' +
+                      '<td>' +
+                        (c.primary_name && c.secondary_name
+                          ? '<span class="bc-cerulean"><strong>' + api.esc(c.primary_name) + '</strong></span> <span class="bc-badge-lavender sm">/ ' + api.esc(c.secondary_name) + '</span>'
+                          : '<span class="bc-cerulean"><strong>' + api.esc(c.class_name) + '</strong></span>') +
+                        ' <span class="bc-muted-sm">· ' + curveLabel(c.curve) + '</span>' +
+                      '</td>' +
                       '<td class="bc-muted-sm">' + (c.weapons || []).map(function (w) { return weaponIcon(w) + ' ' + api.esc(w); }).join(', ') + '</td>' +
                       STAT_KEYS.map(function (k) {
                         return '<td class="bc-mono">' + inlineDiff(c.lv40[k], van ? van.lv40[k] : null, ctx.hasBaseline, api) + '</td>';
@@ -396,12 +409,18 @@
               '<thead><tr><th>Archetype</th><th>Role &amp; Curve</th><th>Weapons</th><th>Lv40 Ranks</th><th>Lv40 / Lv99 HP</th><th>Lv40 / Lv99 PWR</th><th>Lv40 / Lv99 INT</th><th>Rolled In Run</th></tr></thead>' +
               '<tbody>' +
                 classes.map(function (cl) {
-                  var owner = chars.find(function (c) { return c.class_id === cl.id; });
+                  var primOwners = chars.filter(function (c) { return c.class_id === cl.id || c.primary_id === cl.id; });
+                  var secOwners = chars.filter(function (c) { return c.secondary_id === cl.id; });
+                  var rolledBadges = primOwners.map(function (c) {
+                    return '<span class="bc-badge-cerulean">' + (c.secondary_id ? 'Primary: ' : 'Rolled: ') + api.esc(c.name) + '</span>';
+                  }).concat(secOwners.map(function (c) {
+                    return '<span class="bc-badge-lavender">Secondary: ' + api.esc(c.name) + '</span>';
+                  }));
                   var grades = cl.grades_lv40 || {};
                   var t40 = (cl.totals && cl.totals.lv40) || {};
                   var t99 = (cl.totals && cl.totals.lv99) || {};
                   return (
-                    '<tr class="' + (owner ? 'row-rolled' : '') + '">' +
+                    '<tr class="' + (rolledBadges.length ? 'row-rolled' : '') + '">' +
                       '<td><strong>' + api.esc(cl.name) + '</strong><div class="bc-muted-xs">' + api.esc(cl.description || '') + '</div></td>' +
                       '<td>' + api.esc(cl.role || '') + ' <span class="bc-badge-steel sm">' + curveLabel(cl.curve) + '</span></td>' +
                       '<td class="bc-muted-sm">' + (cl.weapons || []).map(function (w) { return weaponIcon(w) + ' ' + api.esc(w); }).join(', ') + '</td>' +
@@ -414,7 +433,7 @@
                       '<td class="bc-mono">' + api.esc(t40.hp) + ' / ' + api.esc(t99.hp) + '</td>' +
                       '<td class="bc-mono">' + api.esc(t40.pwr) + ' / ' + api.esc(t99.pwr) + '</td>' +
                       '<td class="bc-mono">' + api.esc(t40.int) + ' / ' + api.esc(t99.int) + '</td>' +
-                      '<td>' + (owner ? '<span class="bc-badge-cerulean">Rolled: ' + api.esc(owner.name) + '</span>' : '<span class="bc-muted-sm">Unrolled</span>') + '</td>' +
+                      '<td><div class="bc-chip-row">' + (rolledBadges.length ? rolledBadges.join('') : '<span class="bc-muted-sm">Unrolled</span>') + '</div></td>' +
                     '</tr>'
                   );
                 }).join('') +
@@ -461,6 +480,133 @@
           '</tbody>' +
         '</table></div>' +
       '</section>'
+    );
+  }
+
+  function getPartySpriteInfo(ctx, charObj) {
+    if (!ctx || !ctx.sprites || !ctx.sprites.party || !charObj) return null;
+    var rec = ctx.sprites.party[charObj.id];
+    if (!rec || !rec.forms) return null;
+    var selectedForm = (ctx.state && ctx.state.filters && ctx.state.filters.partyFormByChar && ctx.state.filters.partyFormByChar[charObj.id]) || rec.default_form || 'default';
+    var form = rec.forms[selectedForm] || rec.forms[rec.default_form] || rec.forms[Object.keys(rec.forms)[0]];
+    if (!form) return null;
+    return { rec: rec, form: form, formId: form.id };
+  }
+
+  function renderPartyThumb(ctx, charObj) {
+    var api = ctx.api;
+    var info = getPartySpriteInfo(ctx, charObj);
+    if (info && info.form && info.form.animations && info.form.animations.length) {
+      var anim = info.form.animations[info.form.default_anim || 0] || info.form.animations[0];
+      if (anim && anim.width && anim.height) {
+        var scale = Math.min(36 / anim.width, 36 / anim.height, 2);
+        var w = Math.max(1, Math.round(anim.width * scale));
+        var h = Math.max(1, Math.round(anim.height * scale));
+        var bgW = Math.max(1, Math.round(anim.width * anim.frames * scale));
+        var style = (
+          'width:' + w + 'px;height:' + h + 'px;' +
+          'background-image:url(\'' + api.esc(anim.sheet) + '\');' +
+          'background-size:' + bgW + 'px ' + h + 'px;' +
+          'background-position:0px 0px;'
+        );
+        return '<span class="bc-monster-thumb bc-party-thumb" aria-hidden="true"><span class="bc-monster-thumb-sprite" style="' + style + '"></span></span>';
+      }
+    }
+    var crest = String((charObj && charObj.name) || '?').slice(0, 2).toUpperCase();
+    return '<span class="bc-char-crest c-' + api.esc((charObj && charObj.id) || 'ryu') + '" aria-hidden="true">' + api.esc(crest) + '</span>';
+  }
+
+  function renderPartySpriteStage(charObj, ctx, opts) {
+    var api = ctx.api;
+    var compact = !!(opts && opts.compact);
+    var info = getPartySpriteInfo(ctx, charObj);
+    if (!info || !info.form || !info.form.animations || !info.form.animations.length) {
+      return '';
+    }
+    var rec = info.rec;
+    var form = info.form;
+    var stageKey = 'party:' + charObj.id + ':' + form.id;
+    var ui = (ctx.state && ctx.state.spriteUi && ctx.state.spriteUi[stageKey]) || null;
+    var animIdx = ui && form.animations[ui.animIndex] ? ui.animIndex : (form.default_anim || 0);
+    var anim = form.animations[animIdx] || form.animations[0];
+    var defaultZoom = 2;
+    var zoom = (ui && ui.zoom) ? ui.zoom : defaultZoom;
+    var mirror = !!(ui && ui.mirror);
+    var playing = ui ? !!ui.playing : (anim.frames > 1);
+    var steps = anim.steps && anim.steps.length ? anim.steps : [[0, 120]];
+    var step = steps[((ui && ui.stepIdx) || 0) % steps.length] || [0, 120];
+    var curFrame = playing ? step[0] : (ui && ui.pausedFrame != null ? ui.pausedFrame : step[0]);
+    if (curFrame >= anim.frames) curFrame = 0;
+
+    var dispW = anim.width * zoom;
+    var dispH = anim.height * zoom;
+    var bgW = anim.width * anim.frames * zoom;
+    var bgX = -(curFrame * dispW);
+    var canvasStyle = (
+      'width:' + dispW + 'px;height:' + dispH + 'px;' +
+      'background-image:url(\'' + api.esc(anim.sheet) + '\');' +
+      'background-size:' + bgW + 'px ' + dispH + 'px;' +
+      'background-position:' + bgX + 'px 0px;' +
+      (mirror ? 'transform:scaleX(-1);' : '')
+    );
+
+    var formKeys = Object.keys(rec.forms || {});
+    var formPills = formKeys.length > 1
+      ? '<div class="bc-sprite-anim-pills">' +
+          formKeys.map(function (fk) {
+            var fObj = rec.forms[fk];
+            return '<button type="button" class="bc-pill sm' + (fk === form.id ? ' active' : '') + '" data-party-form-btn="' + api.esc(fk) + '" data-char-id="' + api.esc(charObj.id) + '">' + api.esc(fObj.label || fk) + '</button>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    var animPills = form.animations.length > 1
+      ? '<div class="bc-sprite-anim-pills">' +
+          form.animations.map(function (a, idx) {
+            return (
+              '<button type="button" class="bc-pill sm' + (idx === animIdx ? ' active' : '') + '" ' +
+                'data-sprite-anim="' + idx + '" data-monster-id="' + api.esc(stageKey) + '">' +
+                api.esc(a.label) + (a.frames > 1 ? ' (' + a.frames + ')' : '') +
+              '</button>'
+            );
+          }).join('') +
+        '</div>'
+      : '';
+
+    var animDisabled = anim.frames <= 1 ? ' disabled' : '';
+
+    return (
+      '<div class="bc-drawer-card bc-sprite-stage' + (compact ? '' : ' is-full') + '" ' +
+        'data-sprite-stage="1" data-sprite-kind="party" data-party-id="' + api.esc(charObj.id) + '" ' +
+        'data-party-form="' + api.esc(form.id) + '" data-sprite-key="' + api.esc(stageKey) + '" ' +
+        'data-monster-id="' + api.esc(stageKey) + '" data-anim-index="' + animIdx + '" data-default-zoom="' + defaultZoom + '">' +
+        '<div class="bc-drawer-card-hd">' +
+          '<span>PARTY SPRITE · <strong>' + api.esc(anim.label) + '</strong></span>' +
+          '<span class="bc-mono bc-muted-xs" data-sprite-frame-label="1">Frame ' + (curFrame + 1) + ' / ' + anim.frames + '</span>' +
+        '</div>' +
+        formPills +
+        animPills +
+        '<div class="bc-sprite-viewport">' +
+          '<div class="bc-sprite-canvas" data-sprite-canvas="1" style="' + canvasStyle + '"></div>' +
+        '</div>' +
+        '<div class="bc-sprite-controls">' +
+          '<div class="bc-sprite-ctrl-group">' +
+            '<button type="button" class="bc-btn-xs" data-sprite-toggle="1" data-monster-id="' + api.esc(stageKey) + '"' + animDisabled + '>' + (playing ? '⏸ Pause' : '▶ Play') + '</button>' +
+            '<button type="button" class="bc-btn-xs" data-sprite-step="-1" data-monster-id="' + api.esc(stageKey) + '"' + animDisabled + ' title="Previous frame">◀</button>' +
+            '<button type="button" class="bc-btn-xs" data-sprite-step="1" data-monster-id="' + api.esc(stageKey) + '"' + animDisabled + ' title="Next frame">▶</button>' +
+          '</div>' +
+          '<div class="bc-sprite-ctrl-group">' +
+            '<button type="button" class="bc-btn-xs' + (mirror ? ' active' : '') + '" data-sprite-mirror="1" data-monster-id="' + api.esc(stageKey) + '" title="Mirror horizontally">⇄ Flip</button>' +
+            [1, 2, 3].map(function (z) {
+              return '<button type="button" class="bc-btn-xs' + (zoom === z ? ' active' : '') + '" data-sprite-zoom="' + z + '" data-monster-id="' + api.esc(stageKey) + '">' + z + '×</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="bc-sprite-frame-meta">' +
+          '<span>' + anim.width + '×' + anim.height + 'px</span>' +
+          '<span>' + api.esc(form.source || '') + '</span>' +
+        '</div>' +
+      '</div>'
     );
   }
 
@@ -763,6 +909,10 @@
       kicker = 'PARTY MEMBER · JOIN LV ' + c.join_level + ' · ' + curveLabel(c.curve).toUpperCase();
       title = c.name + ' → ' + c.class_name;
       body = (
+        renderPartySpriteStage(c, ctx, { compact: true }) +
+        (c.primary_name && c.secondary_name
+          ? '<div class="bc-chip-row" style="margin-bottom:8px"><span class="bc-badge-cerulean">Primary (65%): ' + api.esc(c.primary_name) + '</span><span class="bc-badge-lavender">Secondary (35%): ' + api.esc(c.secondary_name) + '</span></div>'
+          : '') +
         '<div class="bc-drawer-areas"><strong>' + api.esc(c.role || '') + '</strong>' + (c.description ? ' — ' + api.esc(c.description) : '') + '</div>' +
         '<div class="bc-drawer-card">' +
           '<div class="bc-drawer-card-hd"><span>JOIN / LV40 / LV99' + (ctx.hasBaseline ? ' VS VANILLA' : '') + '</span></div>' +
@@ -900,6 +1050,7 @@
       var eq = (cats.equipment || []).find(function (x) { return x.id === id; });
       if (!eq) return '';
       var vanEq = getVanillaCat(ctx, 'equipment')[eq.id] || null;
+      var eqDesc = eq.description || (vanEq && vanEq.description) || '';
       var eqSrc = window.WikiData.getItemSources(ctx.crossLinks, eq);
       var eqStats = eq.stats || {};
       var equipStr = (eq.equip || []).join(', ') || 'None / Consumable';
@@ -909,6 +1060,9 @@
       kicker = (eq.kind || 'ITEM').toUpperCase();
       title = kindIcon(eq.kind) + ' ' + eq.name;
       body = (
+        (eqDesc
+          ? '<div class="bc-ab-quote">“' + api.esc(eqDesc) + '” <span class="bc-muted-xs">— In-game help (FIRST.EMI)</span></div>'
+          : '') +
         (eqStats.elements && eqStats.elements.length ? '<div class="bc-drawer-areas"><strong>Elements:</strong> ' + eqStats.elements.map(api.esc).join(', ') + '</div>' : '') +
         '<div class="bc-kpi-row">' +
           '<div class="bc-kpi"><span>ATK</span><strong>' + api.esc(eqStats.atk || 0) + '</strong></div>' +
@@ -942,6 +1096,54 @@
             : '<div class="bc-muted-sm">No Shop, Manillo, Chest, or Monster drop/steal source recorded.</div>') +
         '</div>'
       );
+    } else if (kind === 'genes') {
+      var dfEval = window.WikiData.evaluateDragonForms ? window.WikiData.evaluateDragonForms(ctx.run, ctx.checklistMap || {}) : null;
+      var gObj = id === 'infinity'
+        ? (dfEval && dfEval.infinityPedestal)
+        : (cats.genes || []).find(function (x) { return String(x.id) === String(id); });
+      if (!gObj) return '';
+      var vanG = id === 'infinity' ? null : (getVanillaCat(ctx, 'genes')[gObj.id] || null);
+      var vanGName = vanG ? vanG.gene : (gObj.vanilla_gene || null);
+      var gChanged = ctx.hasBaseline && vanGName && gObj.gene !== vanGName;
+      var gCk = 'gene:' + gObj.id;
+      var formsUsing = (dfEval && dfEval.forms || []).filter(function (f) {
+        return (f.recipes || []).some(function (r) {
+          return (r.genes || []).some(function (gn) { return String(gn).toLowerCase() === String(gObj.gene).toLowerCase(); });
+        });
+      });
+      kicker = (gObj.is_fixed ? 'FIXED STORY GENE' : ((gObj.tier || 'Early').toUpperCase() + ' TIER PEDESTAL #' + gObj.id));
+      title = '✦ ' + gObj.gene + ' Gene';
+      fullRoute = '#/genes';
+      body = (
+        '<div class="bc-drawer-card">' +
+          '<div class="bc-drawer-card-hd"><span>RUN LOCATION</span><label class="bc-check-toggle"><input type="checkbox" data-check-key="' + api.esc(gCk) + '"' + (api.isChecked(gCk) ? ' checked' : '') + ' /> Collected</label></div>' +
+          '<ul class="bc-feed-list">' +
+            '<li><strong>Area / Pedestal:</strong> <span>' + api.esc(gObj.location) + '</span></li>' +
+            '<li><strong>Location Tier:</strong> <span class="bc-tier-tag t-' + api.esc((gObj.tier || 'early').toLowerCase()) + '">' + api.esc(gObj.tier || 'Early') + '</span>' + (gObj.has_chrysm ? ' <span class="bc-badge-steel sm">Chrysm Ore</span>' : '') + '</li>' +
+            (ctx.hasBaseline && vanGName ? '<li><strong>Vanilla Baseline:</strong> <span>' + api.esc(vanGName) + (gChanged ? ' <span class="bc-was-tag">Shuffled</span>' : ' <span class="bc-muted-xs">(Unchanged)</span>') + '</span></li>' : '') +
+            (gObj.is_cross_tier ? '<li><strong>Tier Bleed:</strong> <span class="bc-badge-brass sm">Bled from ' + api.esc(gObj.gene_tier) + '</span></li>' : '') +
+          '</ul>' +
+          (gObj.description ? '<p class="bc-muted-sm" style="margin:8px 0 0">' + api.esc(gObj.description) + '</p>' : '') +
+        '</div>' +
+        '<div class="bc-drawer-card">' +
+          '<div class="bc-drawer-card-hd"><span>DRAGON FORMS USING ' + api.esc(gObj.gene.toUpperCase()) + ' (' + formsUsing.length + ')</span></div>' +
+          (formsUsing.length
+            ? '<ul class="bc-feed-list">' +
+                formsUsing.map(function (f) {
+                  var stLabel = f.status === 'craftable' ? 'Craftable Now' : (f.status === 'missing_one' ? 'Missing 1' : 'Locked');
+                  var stCls = f.status === 'craftable' ? 't-early' : (f.status === 'missing_one' ? 't-mid' : 't-late');
+                  return (
+                    '<li>' +
+                      '<a href="#/dragon-forms" data-nav="#/dragon-forms" class="bc-link"><strong>' + api.esc(f.name) + '</strong></a>' +
+                      '<span class="bc-muted-xs">' + api.esc(f.element) + '</span>' +
+                      '<span class="bc-feed-right"><span class="bc-tier-tag ' + stCls + '">' + stLabel + '</span></span>' +
+                    '</li>'
+                  );
+                }).join('') +
+              '</ul>'
+            : '<div class="bc-muted-sm">No canonical form recipes list this gene directly.</div>') +
+        '</div>'
+      );
     } else {
       return '';
     }
@@ -954,7 +1156,7 @@
             '<h3>' + api.esc(title) + '</h3>' +
           '</div>' +
           '<div class="bc-drawer-acts">' +
-            '<button type="button" class="bc-btn-xs" data-expand-full="' + api.esc(fullRoute) + '">Full Page ↗</button>' +
+            (kind !== 'genes' ? '<button type="button" class="bc-btn-xs" data-expand-full="' + api.esc(fullRoute) + '">Full Page ↗</button>' : '') +
             '<button type="button" class="bc-btn-xs" data-close-drawer="1" title="Close Inspector (Esc)">✕</button>' +
           '</div>' +
         '</div>' +
@@ -1068,6 +1270,10 @@
         '<div class="bc-crumb"><a href="#/characters" data-nav="#/characters">← Back to Characters &amp; Classes</a> / <strong>' + api.esc(c.name) + '</strong></div>' +
         '<section class="bc-window">' +
           renderWindowPlaque(api.esc(c.name.toUpperCase()) + ' → ' + api.esc(c.class_name.toUpperCase()), '<span class="bc-badge-steel">Join Lv' + c.join_level + ' · ' + curveLabel(c.curve) + '</span>') +
+          renderPartySpriteStage(c, ctx, { compact: false }) +
+          (c.primary_name && c.secondary_name
+            ? '<div class="bc-chip-row" style="margin-bottom:8px"><span class="bc-badge-cerulean">Primary (65%): ' + api.esc(c.primary_name) + '</span><span class="bc-badge-lavender">Secondary (35%): ' + api.esc(c.secondary_name) + '</span></div>'
+            : '') +
           '<p class="bc-lead">' + api.esc(c.role || '') + (c.description ? ' — ' + api.esc(c.description) : '') + '</p>' +
           '<div class="bc-table-wrap"><table class="bc-table">' +
             '<thead><tr><th>Stat</th><th>Lv40 Rank</th><th>Join Lv' + c.join_level + '</th><th>Lv40 Estimate</th><th>Lv99 Estimate</th></tr></thead>' +
@@ -1223,6 +1429,7 @@
       var eq = (cats.equipment || []).find(function (x) { return x.id === id; });
       if (!eq) return '';
       var vanEq = getVanillaCat(ctx, 'equipment')[eq.id] || null;
+      var eqDesc = eq.description || (vanEq && vanEq.description) || '';
       var eqSrc = window.WikiData.getItemSources(ctx.crossLinks, eq);
       var eqStats = eq.stats || {};
       var equipStr = (eq.equip || []).join(', ') || 'None';
@@ -1232,6 +1439,9 @@
         '<div class="bc-crumb"><a href="#/equipment" data-nav="#/equipment">← Back to Equipment &amp; Items</a> / <strong>' + api.esc(eq.name) + '</strong></div>' +
         '<section class="bc-window">' +
           renderWindowPlaque(kindIcon(eq.kind) + ' ' + api.esc(eq.name.toUpperCase()), '<span class="bc-badge-steel">' + api.esc(eq.kind) + '</span>') +
+          (eqDesc
+            ? '<div class="bc-ab-quote">“' + api.esc(eqDesc) + '” <span class="bc-muted-xs">— In-game help (FIRST.EMI)</span></div>'
+            : '') +
           '<div class="bc-kpi-row">' +
             '<div class="bc-kpi"><span>ATK (Static)</span><strong>' + api.esc(eqStats.atk || 0) + '</strong></div>' +
             '<div class="bc-kpi"><span>DEF (Static)</span><strong>' + api.esc(eqStats.def || 0) + '</strong></div>' +
@@ -1267,10 +1477,124 @@
     return '';
   }
 
+  function renderDragonFormMatrix(ctx, dfEval) {
+    var api = ctx.api;
+    var statusFilter = ctx.state.filters.dragonFormStatus || 'all';
+    var q = String(ctx.state.filters.listQuery || '').trim().toLowerCase();
+    var counts = dfEval.counts || { all: 0, craftable: 0, missing_one: 0, locked: 0 };
+
+    var filtered = (dfEval.forms || []).filter(function (f) {
+      if (statusFilter !== 'all' && f.status !== statusFilter) return false;
+      if (q) {
+        var rTxt = (f.recipes || []).map(function (r) { return (r.genes || []).join(' ') + ' ' + r.label; }).join(' ');
+        var hay = (f.name + ' ' + f.element + ' ' + f.role + ' ' + f.notes + ' ' + (f.abilities || []).join(' ') + ' ' + rTxt).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+
+    var filterDefs = [
+      { id: 'all', label: 'All Forms (' + counts.all + ')' },
+      { id: 'craftable', label: 'Craftable Now (' + counts.craftable + ')' },
+      { id: 'missing_one', label: 'Missing 1 Gene (' + counts.missing_one + ')' },
+      { id: 'locked', label: 'Locked (' + counts.locked + ')' }
+    ];
+
+    var genePillsHtml = (dfEval.geneOrder || []).map(function (g) {
+      return (
+        '<button type="button" class="bc-gene-pill' + (g.collected ? ' is-collected' : '') + (g.isFixed ? ' is-fixed' : '') + '" ' +
+          'data-toggle-gene="' + api.esc(g.checkKey) + '" title="' + api.esc((g.collected ? 'Collected: ' : 'Missing: ') + g.location) + '">' +
+          '<span class="bc-gene-pill-ico">' + (g.collected ? '✓' : '○') + '</span>' +
+          '<span>' + api.esc(g.name) + '</span>' +
+          (g.isFixed ? '<em class="bc-gene-fixed-tag">Fixed</em>' : '') +
+        '</button>'
+      );
+    }).join('');
+
+    var formsHtml = filtered.length
+      ? '<div class="bc-df-grid">' +
+          filtered.map(function (f) {
+            var stBadge = f.status === 'craftable'
+              ? '<span class="bc-tier-tag t-early">Craftable Now</span>'
+              : (f.status === 'missing_one'
+                ? '<span class="bc-tier-tag t-mid">Missing 1 Gene</span>'
+                : '<span class="bc-tier-tag t-late">Locked</span>');
+            var recipesToShow = f.recipes || [];
+            return (
+              '<article class="bc-drawer-card bc-df-card status-' + api.esc(f.status) + '">' +
+                '<div class="bc-drawer-card-hd">' +
+                  '<div class="bc-df-title-wrap">' +
+                    '<strong>' + api.esc(f.name) + '</strong>' +
+                    '<span class="bc-badge-steel sm">' + api.esc(f.element) + '</span>' +
+                    (f.party_absorb ? '<span class="bc-badge-lavender sm">Party Absorb</span>' : '') +
+                    (f.berserk ? '<span class="bc-badge-scarf sm">Berserk AI</span>' : '') +
+                  '</div>' +
+                  stBadge +
+                '</div>' +
+                '<div class="bc-df-meta">' +
+                  '<span><strong>Role:</strong> ' + api.esc(f.role) + '</span>' +
+                  '<span><strong>AP:</strong> ' + api.esc(f.ap_cost) + '</span>' +
+                '</div>' +
+                ((f.abilities || []).length
+                  ? '<div class="bc-chip-row" style="margin-top:6px">' + f.abilities.map(function (ab) {
+                      return '<span class="bc-skill-pill">' + api.esc(ab) + '</span>';
+                    }).join('') + '</div>'
+                  : '') +
+                '<p class="bc-df-notes">' + api.esc(f.notes) + '</p>' +
+                '<div class="bc-mini-hd">Canonical Recipes (' + recipesToShow.length + ') — click missing gene for Run location</div>' +
+                '<div class="bc-df-recipes">' +
+                  recipesToShow.map(function (rec) {
+                    var recCls = rec.craftable ? ' is-craftable' : (rec.missingCount === 1 ? ' is-near' : '');
+                    var badgesHtml = (rec.badges || []).map(function (b) {
+                      if (b.collected) {
+                        return '<span class="bc-recipe-gene collected" title="Collected @ ' + api.esc(b.location) + '">✓ ' + api.esc(b.name) + '</span>';
+                      }
+                      var targetDrawer = b.pedestalId != null ? ('genes:' + b.pedestalId) : '';
+                      if (targetDrawer) {
+                        return '<button type="button" class="bc-recipe-gene missing" data-open-drawer="' + api.esc(targetDrawer) + '" title="Inspect Run location: ' + api.esc(b.location) + '">? ' + api.esc(b.name) + '</button>';
+                      }
+                      return '<span class="bc-recipe-gene missing">? ' + api.esc(b.name) + '</span>';
+                    }).join('<span class="bc-recipe-plus">+</span>');
+                    return (
+                      '<div class="bc-df-recipe-row' + recCls + '">' +
+                        '<div class="bc-df-recipe-genes">' + badgesHtml + '</div>' +
+                        (rec.label ? '<span class="bc-df-recipe-lbl">' + api.esc(rec.label) + '</span>' : '') +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>' +
+              '</article>'
+            );
+          }).join('') +
+        '</div>'
+      : '<div class="bc-placeholder">No Dragon Forms match the active filter.</div>';
+
+    return (
+      '<section class="bc-window" style="margin-bottom:12px">' +
+        renderWindowPlaque('COLLECTED GENES BAR (SYNCED WITH CHECKLIST)', '<span class="bc-muted-sm">Toggle any gene (including fixed Infinity) to evaluate recipes live</span>') +
+        '<div class="bc-gene-pill-bar">' + genePillsHtml + '</div>' +
+      '</section>' +
+      '<div class="bc-toolbar">' +
+        '<div class="bc-pills">' +
+          filterDefs.map(function (fd) {
+            return '<button type="button" class="bc-pill' + (statusFilter === fd.id ? ' active' : '') + '" data-dragon-filter="' + fd.id + '">' + api.esc(fd.label) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<input type="search" class="bc-filter-input" data-list-query="1" placeholder="Filter forms, genes, elements, abilities…" value="' + api.esc(ctx.state.filters.listQuery || '') + '" />' +
+      '</div>' +
+      '<section class="bc-window">' +
+        renderWindowPlaque('DRAGON GENE COMBINATION MATRIX (' + filtered.length + ' / ' + counts.all + ')', '<span class="bc-badge-lavender">' + counts.craftable + ' Craftable Now</span>') +
+        formsHtml +
+      '</section>'
+    );
+  }
+
   function renderGenesView(ctx) {
     var api = ctx.api;
     var genes = (ctx.run.categories && ctx.run.categories.genes) || [];
     var vanGenes = getVanillaCat(ctx, 'genes');
+    var isMatrix = ctx.state.filters.genesTab === 'matrix' || ctx.state.route.section === 'dragon-forms';
+    var dfEval = window.WikiData.evaluateDragonForms ? window.WikiData.evaluateDragonForms(ctx.run, ctx.checklistMap || {}) : { counts: { craftable: 0, all: 0 }, forms: [], geneOrder: [] };
     var list = genes.filter(function (g) {
       if (!ctx.state.filters.changedOnly || !ctx.hasBaseline) return true;
       var van = vanGenes[g.id];
@@ -1280,47 +1604,59 @@
     return (
       renderSeedOnlyBanner(ctx) +
       '<div class="bc-toolbar">' +
-        (ctx.hasBaseline
+        '<div class="bc-pills">' +
+          '<button type="button" class="bc-pill' + (!isMatrix ? ' active' : '') + '" data-genes-tab="locations">Locations (' + genes.length + ')</button>' +
+          '<button type="button" class="bc-pill' + (isMatrix ? ' active' : '') + '" data-genes-tab="matrix">Form Matrix (' + (dfEval.counts ? dfEval.counts.craftable : 0) + '/' + (dfEval.counts ? dfEval.counts.all : 0) + ')</button>' +
+        '</div>' +
+        (!isMatrix && ctx.hasBaseline
           ? '<label class="bc-check-toggle"><input type="checkbox" data-filter-changed="1"' + (ctx.state.filters.changedOnly ? ' checked' : '') + ' /> Changed only</label>'
           : '') +
         '<span class="bc-muted-sm">Check boxes sync directly with your per-Run Checklist</span>' +
       '</div>' +
-      '<section class="bc-window">' +
-        renderWindowPlaque('DRAGON GENES (' + list.length + ' / ' + genes.length + ')', '<span class="bc-badge-lavender">Mode: ' + api.esc((ctx.run.options || {}).genes || 'flat') + '</span>') +
-        '<div class="bc-table-wrap"><table class="bc-table">' +
-          '<thead><tr><th style="width:32px"></th><th>Tier</th><th>Pedestal Location</th>' + (ctx.hasBaseline ? '<th>Vanilla Baseline</th>' : '') + '<th>Active Run Gene</th><th>Notes</th></tr></thead>' +
-          '<tbody>' +
-            list.map(function (g) {
-              var van = vanGenes[g.id];
-              var vanName = van ? van.gene : g.vanilla_gene;
-              var changed = ctx.hasBaseline && vanName && g.gene !== vanName;
-              var ck = 'gene:' + g.id;
-              return (
-                '<tr class="' + (changed ? 'row-diff' : '') + (api.isChecked(ck) ? ' is-done' : '') + '">' +
-                  '<td><input type="checkbox" data-check-key="' + api.esc(ck) + '"' + (api.isChecked(ck) ? ' checked' : '') + ' /></td>' +
-                  '<td><span class="bc-tier-tag t-' + api.esc((g.tier || 'early').toLowerCase()) + '">' + api.esc(g.tier) + '</span></td>' +
-                  '<td>' + api.esc(g.location) + '</td>' +
-                  (ctx.hasBaseline ? '<td class="bc-muted-sm">' + api.esc(vanName || '—') + '</td>' : '') +
-                  '<td><strong>✦ ' + api.esc(g.gene) + '</strong>' + (g.is_cross_tier ? ' <span class="bc-badge-brass sm">Bled from ' + api.esc(g.gene_tier) + '</span>' : '') + '</td>' +
-                  '<td class="bc-muted-xs">' + api.esc(g.description || '') + '</td>' +
-                '</tr>'
-              );
-            }).join('') +
-          '</tbody>' +
-        '</table></div>' +
-      '</section>'
+      (isMatrix
+        ? renderDragonFormMatrix(ctx, dfEval)
+        : '<section class="bc-window">' +
+            renderWindowPlaque('DRAGON GENES (' + list.length + ' / ' + genes.length + ')', '<span class="bc-badge-lavender">Mode: ' + api.esc((ctx.run.options || {}).genes || 'flat') + '</span>') +
+            '<div class="bc-table-wrap"><table class="bc-table">' +
+              '<thead><tr><th style="width:32px"></th><th>Tier</th><th>Pedestal Location</th>' + (ctx.hasBaseline ? '<th>Vanilla Baseline</th>' : '') + '<th>Active Run Gene</th><th>Notes</th></tr></thead>' +
+              '<tbody>' +
+                list.map(function (g) {
+                  var van = vanGenes[g.id];
+                  var vanName = van ? van.gene : g.vanilla_gene;
+                  var changed = ctx.hasBaseline && vanName && g.gene !== vanName;
+                  var ck = 'gene:' + g.id;
+                  return (
+                    '<tr class="bc-clickable' + (changed ? ' row-diff' : '') + (api.isChecked(ck) ? ' is-done' : '') + '" data-open-drawer="genes:' + api.esc(g.id) + '">' +
+                      '<td><input type="checkbox" data-check-key="' + api.esc(ck) + '"' + (api.isChecked(ck) ? ' checked' : '') + ' /></td>' +
+                      '<td><span class="bc-tier-tag t-' + api.esc((g.tier || 'early').toLowerCase()) + '">' + api.esc(g.tier) + '</span></td>' +
+                      '<td>' + api.esc(g.location) + '</td>' +
+                      (ctx.hasBaseline ? '<td class="bc-muted-sm">' + api.esc(vanName || '—') + '</td>' : '') +
+                      '<td><strong>✦ ' + api.esc(g.gene) + '</strong>' + (g.is_cross_tier ? ' <span class="bc-badge-brass sm">Bled from ' + api.esc(g.gene_tier) + '</span>' : '') + '</td>' +
+                      '<td class="bc-muted-xs">' + api.esc(g.description || '') + '</td>' +
+                    '</tr>'
+                  );
+                }).join('') +
+              '</tbody>' +
+            '</table></div>' +
+          '</section>')
     );
   }
 
   function renderItemLink(name, itemId, api, crossLinks) {
     var resolvedId = itemId;
-    if (!resolvedId && crossLinks && crossLinks.equipmentByKey) {
-      var found = crossLinks.equipmentByKey[window.WikiData.normalizeKey(name)];
-      if (found) resolvedId = found.id;
+    var eqObj = null;
+    if (crossLinks) {
+      if (resolvedId && crossLinks.equipmentById && crossLinks.equipmentById[resolvedId]) {
+        eqObj = crossLinks.equipmentById[resolvedId];
+      } else if (crossLinks.equipmentByKey) {
+        eqObj = crossLinks.equipmentByKey[window.WikiData.normalizeKey(name)] || null;
+        if (eqObj) resolvedId = eqObj.id;
+      }
     }
     if (!resolvedId) return '<strong>' + api.esc(name) + '</strong>';
     var route = '#/equipment/' + encodeURIComponent(resolvedId);
-    return '<a href="' + route + '" data-nav="' + route + '" class="bc-link"><strong>' + api.esc(name) + '</strong></a>';
+    var titleAttr = eqObj && eqObj.description ? ' title="' + api.esc(eqObj.description) + '"' : '';
+    return '<a href="' + route + '" data-nav="' + route + '" class="bc-link"' + titleAttr + '><strong>' + api.esc(name) + '</strong></a>';
   }
 
   function abilityRouteFor(name, crossLinks) {
@@ -1364,7 +1700,7 @@
                     if (isNew) notes.push('<span class="bc-badge-lavender sm">Randomized</span>');
                     return (
                       '<tr class="' + (st.guardrail ? 'row-diff' : '') + '">' +
-                        '<td>' + renderItemLink(st.item, st.item_id, api) + '</td>' +
+                        '<td>' + renderItemLink(st.item, st.item_id, api, ctx.crossLinks) + '</td>' +
                         '<td class="bc-mono">' + priceHtml + '</td>' +
                         '<td>' + (notes.join(' ') || '<span class="bc-muted-sm">—</span>') + '</td>' +
                       '</tr>'
@@ -1399,7 +1735,7 @@
                     var changed = ctx.hasBaseline && vanT && (vanT.item !== t.item || vanT.cost !== t.cost);
                     return (
                       '<tr class="' + (changed ? 'row-diff' : '') + '">' +
-                        '<td>' + renderItemLink(t.item, t.item_id, api) + '</td>' +
+                        '<td>' + renderItemLink(t.item, t.item_id, api, ctx.crossLinks) + '</td>' +
                         '<td class="bc-muted-sm">' + api.esc(t.cost) + '</td>' +
                         (ctx.hasBaseline && vanTr ? '<td class="bc-muted-xs">' + (vanT ? api.esc(vanT.item) : '—') + '</td>' : '') +
                       '</tr>'
@@ -2043,7 +2379,9 @@
         }
       }
       if (q) {
-        var hay = (e.name + ' ' + e.kind + ' ' + (e.equip || []).join(' ')).toLowerCase();
+        var vanE = vanEquip[e.id] || null;
+        var descTxt = e.description || (vanE && vanE.description) || '';
+        var hay = (e.name + ' ' + e.kind + ' ' + (e.equip || []).join(' ') + ' ' + descTxt).toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -2079,9 +2417,10 @@
                 ? inlineDiff(e.price, van.price, true, api) + ' Z'
                 : (e.price ? e.price + ' Z' : '—');
               var selected = ctx.state.filters.drawerItem === ('equipment:' + e.id);
+              var eqDesc = e.description || (van && van.description) || '';
               return (
                 '<tr class="bc-clickable' + (selected ? ' selected' : '') + (ctx.hasBaseline && e.changed ? ' row-diff' : '') + '" data-open-drawer="equipment:' + api.esc(e.id) + '">' +
-                  '<td><strong>' + kindIcon(e.kind) + ' ' + api.esc(e.name) + '</strong></td>' +
+                  '<td><strong>' + kindIcon(e.kind) + ' ' + api.esc(e.name) + '</strong>' + (eqDesc ? '<div class="bc-ab-sub"><span>' + api.esc(eqDesc) + '</span></div>' : '') + '</td>' +
                   '<td class="bc-muted-sm">' + api.esc(e.kind) + '</td>' +
                   '<td class="bc-mono">' + (st.atk || '—') + ' / ' + (st.def || '—') + ' / ' + (st.wt || '—') + '</td>' +
                   '<td class="bc-mono">' + priceHtml + '</td>' +
@@ -2247,7 +2586,7 @@
     if (sec === 'checklist') return renderChecklistView(ctx);
     if (sec === 'characters') return renderCharactersView(ctx);
     if (sec === 'masters') return renderMastersView(ctx);
-    if (sec === 'genes') return renderGenesView(ctx);
+    if (sec === 'genes' || sec === 'dragon-forms') return renderGenesView(ctx);
     if (sec === 'monsters') return renderMonstersView(ctx);
     if (sec === 'abilities') return renderAbilitiesView(ctx);
     if (sec === 'equipment') return renderEquipmentView(ctx);
@@ -2265,7 +2604,8 @@
     var cs = ctx.checklistStats;
 
     if (ctx.run && ctx.state.route.id && !ctx.state.filters.fullPageMode &&
-        ['monsters', 'characters', 'masters', 'abilities', 'equipment'].indexOf(sec) >= 0 &&
+        ['monsters', 'characters', 'masters', 'abilities', 'equipment', 'genes'].indexOf(sec) >= 0 &&
+        !(sec === 'genes' && ctx.state.route.id === 'matrix') &&
         !ctx.state.filters.drawerItem) {
       ctx.state.filters.drawerItem = sec + ':' + ctx.state.route.id;
     }
@@ -2311,7 +2651,8 @@
           '<nav class="bc-cmd-tabs" aria-label="Compendium Categories">' +
             '<a href="#/overview" data-nav="#/overview" class="bc-cmd-tab' + (sec === 'overview' ? ' active' : '') + '">Overview</a>' +
             ctx.categories.map(function (c) {
-              return '<a href="#/' + c.id + '" data-nav="#/' + c.id + '" class="bc-cmd-tab' + (sec === c.id ? ' active' : '') + '">' + api.esc(c.short) + '</a>';
+              var isTabActive = sec === c.id || (c.id === 'genes' && sec === 'dragon-forms');
+              return '<a href="#/' + c.id + '" data-nav="#/' + c.id + '" class="bc-cmd-tab' + (isTabActive ? ' active' : '') + '">' + api.esc(c.short) + '</a>';
             }).join('') +
           '</nav>' +
         '</header>' +
@@ -2353,9 +2694,43 @@
       });
     });
 
+    root.querySelectorAll('[data-party-form-btn]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var cid = el.getAttribute('data-char-id');
+        var fk = el.getAttribute('data-party-form-btn');
+        ctx.state.filters.partyFormByChar = ctx.state.filters.partyFormByChar || {};
+        ctx.state.filters.partyFormByChar[cid] = fk;
+        ctx.api.setFilter('partyFormByChar', ctx.state.filters.partyFormByChar);
+      });
+    });
+
     root.querySelectorAll('[data-char-tab]').forEach(function (el) {
       el.addEventListener('click', function () {
         ctx.api.setFilter('charTab', el.getAttribute('data-char-tab'));
+      });
+    });
+
+    root.querySelectorAll('[data-genes-tab]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var nextTab = el.getAttribute('data-genes-tab');
+        ctx.state.filters.genesTab = nextTab;
+        if (nextTab === 'matrix') {
+          ctx.api.navigate('#/dragon-forms');
+        } else {
+          ctx.api.navigate('#/genes');
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-dragon-filter]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        ctx.api.setFilter('dragonFormStatus', el.getAttribute('data-dragon-filter'));
+      });
+    });
+
+    root.querySelectorAll('[data-toggle-gene]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        ctx.api.toggleCheck(el.getAttribute('data-toggle-gene'));
       });
     });
 

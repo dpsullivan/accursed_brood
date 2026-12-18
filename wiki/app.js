@@ -34,6 +34,9 @@
       monsterTier: 'All',
       equipKind: 'All',
       charTab: 'party',
+      partyFormByChar: {},
+      genesTab: 'locations',
+      dragonFormStatus: 'all',
       hideCompleted: false,
       checklistPane: 'all',
       collapsedChecklist: {},
@@ -90,11 +93,16 @@
       state.filters.examinableOnly = false;
     }
     state.route = nextRoute;
+    if (nextRoute.section === 'dragon-forms') {
+      state.filters.genesTab = 'matrix';
+    } else if (nextRoute.section === 'genes' && nextRoute.id === 'matrix') {
+      state.filters.genesTab = 'matrix';
+    }
     state.filters.paletteOpen = false;
     state.filters.fullPageMode = !!(nextRoute.id && nextRoute.full);
-    if (!nextRoute.id) {
+    if (!nextRoute.id || (nextRoute.section === 'genes' && nextRoute.id === 'matrix')) {
       state.filters.drawerItem = null;
-    } else if (!state.filters.fullPageMode && ['monsters', 'characters', 'masters', 'abilities', 'equipment'].indexOf(nextRoute.section) >= 0) {
+    } else if (!state.filters.fullPageMode && ['monsters', 'characters', 'masters', 'abilities', 'equipment', 'genes'].indexOf(nextRoute.section) >= 0) {
       state.filters.drawerItem = nextRoute.section + ':' + nextRoute.id;
     } else {
       state.filters.drawerItem = null;
@@ -552,6 +560,7 @@
       categories: window.WikiData.CATEGORIES,
       elements: window.WikiData.ELEMENTS,
       crossLinks: crossLinks,
+      checklistMap: run ? getChecklistMap(run.run_id) : {},
       checklistStats: checklistStats,
       api: {
         esc: esc,
@@ -650,24 +659,38 @@
     }
   }
 
+  function resolveSpriteRecord(sprites, stageEl) {
+    if (!sprites) return null;
+    var kind = stageEl.getAttribute('data-sprite-kind') || 'monster';
+    if (kind === 'party') {
+      var cid = stageEl.getAttribute('data-party-id');
+      var formId = stageEl.getAttribute('data-party-form') || 'default';
+      var pRec = sprites.party && sprites.party[cid];
+      if (!pRec || !pRec.forms) return null;
+      return pRec.forms[formId] || pRec.forms[pRec.default_form] || null;
+    }
+    var mid = stageEl.getAttribute('data-monster-id');
+    return sprites.monsters ? (sprites.monsters[mid] || null) : null;
+  }
+
   function syncSpriteStages(root, ctx) {
     stopSpriteLoop();
     activeSpriteStages = [];
-    if (!ctx.sprites || !ctx.sprites.monsters) return;
+    if (!ctx.sprites) return;
     var stageEls = root.querySelectorAll('[data-sprite-stage]');
     if (!stageEls.length) return;
     var needsLoop = false;
 
     stageEls.forEach(function (stageEl) {
-      var mid = stageEl.getAttribute('data-monster-id');
+      var stageKey = stageEl.getAttribute('data-sprite-key') || stageEl.getAttribute('data-monster-id');
       var animIdx = Number(stageEl.getAttribute('data-anim-index')) || 0;
       var defaultZoom = Number(stageEl.getAttribute('data-default-zoom')) || 1;
-      var sprite = ctx.sprites.monsters[mid];
+      var sprite = resolveSpriteRecord(ctx.sprites, stageEl);
       if (!sprite || !sprite.animations || !sprite.animations[animIdx]) return;
       var anim = sprite.animations[animIdx];
-      var ui = state.spriteUi[mid];
+      var ui = state.spriteUi[stageKey];
       if (!ui) {
-        ui = state.spriteUi[mid] = {
+        ui = state.spriteUi[stageKey] = {
           animIndex: animIdx,
           playing: anim.frames > 1,
           mirror: false,
@@ -681,7 +704,7 @@
       if (!canvasEl) return;
       var frameLabelEl = stageEl.querySelector('[data-sprite-frame-label]');
       var info = {
-        monsterId: mid,
+        monsterId: stageKey,
         anim: anim,
         ui: ui,
         defaultZoom: defaultZoom,
@@ -745,11 +768,18 @@
       });
     });
 
+    function lookupSpriteByButton(btn) {
+      var stageEl = btn.closest('[data-sprite-stage]');
+      if (stageEl) return resolveSpriteRecord(ctx.sprites, stageEl);
+      var mid = btn.getAttribute('data-monster-id');
+      return ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+    }
+
     root.querySelectorAll('[data-sprite-anim]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var mid = btn.getAttribute('data-monster-id');
         var idx = Number(btn.getAttribute('data-sprite-anim')) || 0;
-        var sprite = ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+        var sprite = lookupSpriteByButton(btn);
         var anim = sprite && sprite.animations && sprite.animations[idx];
         var prev = state.spriteUi[mid] || {};
         state.spriteUi[mid] = {
@@ -769,7 +799,7 @@
       btn.addEventListener('click', function () {
         var mid = btn.getAttribute('data-monster-id');
         var ui = state.spriteUi[mid];
-        var sprite = ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+        var sprite = lookupSpriteByButton(btn);
         if (!ui || !sprite) return;
         var anim = sprite.animations[ui.animIndex] || sprite.animations[0];
         if (!anim || anim.frames <= 1) return;
@@ -791,7 +821,7 @@
         var mid = btn.getAttribute('data-monster-id');
         var delta = Number(btn.getAttribute('data-sprite-step')) || 1;
         var ui = state.spriteUi[mid];
-        var sprite = ctx.sprites && ctx.sprites.monsters && ctx.sprites.monsters[mid];
+        var sprite = lookupSpriteByButton(btn);
         if (!ui || !sprite) return;
         var anim = sprite.animations[ui.animIndex] || sprite.animations[0];
         if (!anim || anim.frames <= 1) return;

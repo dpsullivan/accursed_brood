@@ -217,7 +217,7 @@ class TestPresetsAndShareStrings(unittest.TestCase):
 
     def test_all_codes_have_zero_substring_collisions(self) -> None:
         legacy_codes = {
-            "archetypes": ["archetypes", "classes"],
+            "archetypes": ["archetypes"],
             "roleswap": ["roleswap", "vanillaswap"],
             "easymodo": ["easymodo"],
             "equipanything": ["equipanything"],

@@ -50,6 +50,7 @@ This document is the living capability ledger for **Accursed Brood**, organized 
 - **Zero-Server `file://` Companion Wiki (`v1.0.0`):** Added automatic per-run **Seed Manifest** export and per-ROM **Vanilla Baseline** caching (`genepool/companion_wiki.py`, `SCHEMA_VERSION = 1`) powering a zero-dependency `file://` SPA (`wiki.html`, `wiki/`) with multi-run switching, Spoiler Overview, 10 compendium categories with vanilla diffs, Slide-Over Inspector Drawer & Full-Page dossiers, `Ctrl+K` Command Palette, per-Run Checklist (`localStorage` + JSON backup), Ryu/Teepo themes, and `--open-wiki`.
 - **Three-Layer Ability Decoding & Diff UI (`v1.1.0`):** Upgraded Companion Wiki abilities (`ABILITIES_SCHEMA_VERSION = 3`) with **Layer 1** verbatim in-game help text from `BIN/ETC/FIRST.EMI` (`genepool/bof3_text.py`), **Layer 2** full 20-byte `AbilityObject` field decoding (`power`, all 9 elements including `Death`, targeting, usability, learn tier, flags), and **Layer 3** validated PS1 MIPS battle-code mechanics (`data/ability_mechanics.json`) rendered in upgraded Ability cards, Inspector Drawers, and side-by-side diffs.
 - **PSX Monster Battle Sprites & Animations (`v1.2.0`):** Added pure-stdlib extraction of PSX enemy battle sprites and multi-frame animations (`genepool/bof3_sprites.py`, `SPRITES_SCHEMA_VERSION = 1`) with per-ROM PNG sprite-sheet caching under `output/sprites/<rom_version>/` and animated sprite playback in the Companion Wiki Bestiary, Inspector Drawer, and Full-Page dossiers.
+- **Interactive Dragon Form Matrix, Item Help Text & Party Sprites (`v1.4.0`):** Added the `#/genes` Form Matrix (`#/dragon-forms` alias, `data/dragon_forms.json`) wired live to `#/checklist` with `Infinity` and craftability filters; extracted `FIRST.EMI` item/equipment help text (`ITEMS_SCHEMA_VERSION = 2`); and added PS1 party battle sprite extraction across all 6 party members / 9 Child & Adult forms (`SPRITES_SCHEMA_VERSION = 2`) from `BIN/BPLCHAR/BPLD*.EMI`.
 
 ---
 
@@ -57,7 +58,8 @@ This document is the living capability ledger for **Accursed Brood**, organized 
 
 *New mutation modes and experimental mechanics beyond core table shuffles.*
 
-- *Planned track — no releases yet.* Reserved for fundamentally new randomization and mutation axes (e.g., new shuffle modes, gene-splicing mechanics, or enemy formation/system mutations).
+- **Dual-Class / Spliced Archetypes (`v1.4.0`):** Added `--class-mode hybrid` (`hybridclasses` / `dualclass`) splicing unique Primary (65%) and distinct Secondary (35%) archetypes per character with equipment union, interleaved `<= 10`-per-bucket spellbooks, caster AP/INT viability floors, nibble-bounded growth compilation, and Companion Wiki `Primary / Secondary` dual-class badges.
+- **VRAM-Safe Guarded Enemy Formations (`v1.4.0`):** Added `--formation-mode vanilla|remix|wild` (`genepool/formations.py`) shuffling non-boss encounter packs and appearance weights strictly inside each `AREAxxx.EMI`'s local `available_enemies` VRAM roster with Early/Mid/Late pack-size caps and prologue/boss/rate-0 protections.
 
 ---
 

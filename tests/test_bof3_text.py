@@ -12,6 +12,9 @@ from genepool.bof3_text import (
     decode_bof3_help_str,
     decode_bof3_name,
     extract_first_emi_help_strings,
+    extract_item_help_id,
+    has_item_help_sentinels,
+    resolve_item_help_text,
 )
 
 
@@ -132,6 +135,49 @@ class TestBof3TextAndMechanics(unittest.TestCase):
         self.assertEqual(abilities["might"]["formula_eval"], "stat_buff")
         self.assertIn("Auto-Crit", abilities["shadowwalk"]["formula"])
         self.assertIn("Current HP", abilities["kaiserbreath"]["formula"])
+
+    def test_item_help_id_extraction_and_sentinels(self) -> None:
+        class _StubObj:
+            def __init__(self, **kwargs):
+                self.old_data = dict(kwargs)
+                for k, v in kwargs.items():
+                    setattr(self, k, v)
+
+        # Item (type 0): unknown[1..2] -> 0x4002
+        item = _StubObj(unknown=[0x00, 0x02, 0x40])
+        self.assertEqual(extract_item_help_id(item, 0), 0x4002)
+        # Weapon (type 1): unknown3[1..2] -> 0x403B
+        wpn = _StubObj(unknown3=[0x00, 0x3B, 0x40])
+        self.assertEqual(extract_item_help_id(wpn, 1), 0x403B)
+        # Armor (type 2): unknown2[1..2] -> 0x4077
+        arm = _StubObj(unknown2=[0x00, 0x77, 0x40])
+        self.assertEqual(extract_item_help_id(arm, 2), 0x4077)
+        # Accessory (type 3): unknown2[0..1] -> 0x4019
+        acc = _StubObj(unknown2=[0x19, 0x40])
+        self.assertEqual(extract_item_help_id(acc, 3), 0x4019)
+        # KeyItem (type 4): unknown[0..1] -> 0x41C5
+        key = _StubObj(unknown=[0xC5, 0x41, 0x00, 0x00])
+        self.assertEqual(extract_item_help_id(key, 4), 0x41C5)
+
+        help_map = {
+            0x001: "Restores 20HP",
+            0x002: "Restores 40HP",
+            0x019: "Raises Power",
+            0x033: "Pwr4 Wgt1",
+            0x03B: "Pwr38 Wgt4 Property: Flame",
+            0x077: "Def2 Wgt3",
+            0x1C5: "Unlimited use of Skill Notes",
+        }
+        self.assertTrue(has_item_help_sentinels(help_map))
+        self.assertFalse(has_item_help_sentinels({0x001: "Restores 20HP"}))
+        self.assertEqual(
+            resolve_item_help_text(wpn, 1, help_map, vanilla=True),
+            ("0x403B", "Pwr38 Wgt4 Property: Flame"),
+        )
+        self.assertEqual(
+            resolve_item_help_text(key, 4, help_map, vanilla=True),
+            ("0x41C5", "Unlimited use of Skill Notes"),
+        )
 
 
 if __name__ == "__main__":

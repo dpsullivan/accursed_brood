@@ -129,12 +129,32 @@ All character, level-up, ability, weapon, armor, accessory, and master table off
 
 ### `BIN/ETC/FIRST.EMI` Help-Text Table (`BOF3_1.1` Verified / `BOF3_1.0` Unvalidated)
 - In US `BOF3_1.1`, `FIRST.EMI` sub-entry `11` (`0x3B800..0x3F9E8`, `addr=0x8001A000`, `type=0x08`) contains a `uint16` LE offset table at **`0x3CE94`** (`455` entries; strings begin at `0x3D222`).
+- **Equipment & Item Help-Text ID Offsets (`BIN/ETC/GAME.EMI`, masked `& 0x0FFF`):**
+  - `ItemObject` (`0x33964`, `92 × 18 B`): `unknown[1..2]` (`+0x0E`, LE `uint16`)
+  - `KeyItemObject` (`0x33FDC`, `16 × 16 B`): `unknown[0..1]` (`+0x0C`, LE `uint16`)
+  - `WeaponObject` (`0x340DC`, `83 × 24 B`): `unknown3[1..2]` (`+0x14`, LE `uint16`)
+  - `ArmorObject` (`0x348A4`, `68 × 22 B`): `unknown2[1..2]` (`+0x12`, LE `uint16`)
+  - `AccessoryObject` (`0x34E7C`, `52 × 20 B`): `unknown2[0..1]` (`+0x10`, LE `uint16`)
 - `genepool/bof3_text.py` locates this table defensively via structural validation (monotonic pointers + sentinel checks) and degrades cleanly to empty descriptions on unvalidated revisions if the table signature is not found.
 - **Dual-ID Quirk:** Core spells exist twice in `AbilityObject`:
   - **Level-up IDs (`examinable = 0`, `skill_type ∈ {0, 1, 2}`):** e.g., `Heal = 0x46`, `Protect = 0x52`, `Flare = 0x5B`, `Frost = 0x5E`, `Jolt = 0x61`, `Cyclone = 0x64`, `Quake = 0x66`, `Pilfer = 0x41`, `Gambit = 0x02`, `Pyrokinesis = 0x9B`.
   - **Examine/Master IDs (`examinable = 1`, `skill_type = 3`):** e.g., `Heal = 0xAE`, `Protect = 0xB8`, `Flare = 0xC1`, `Steal = 0xD8`.
   - Character level-up tables **must** use the non-examinable level-up IDs so they never collide with Master/Enemy skills. (Vanilla exceptions: Ryu's Lv 36 `Bonebreak 0x15` has `ex=1, type=2`, and Garr's Lv 1 `Flame Strike 0x05` has `ex=1, type=3` while `START.EMI` gives Garr `Pyrokinesis 0x9B` instead.)
 - **Known Crash / Banned Skills:** `0x01 Nue Stomp`, `0x80 Head Cracker` (banned globally); `0xA5 Backhand` (banned from character level-up tables, guaranteed on a Master).
+
+### Playable Party Battle Sprites (`BIN/BPLCHAR/BPLD*.EMI`, `BOF3_1.1` Verified)
+- Extracted by `genepool/bof3_sprites.py` (`SPRITES_SCHEMA_VERSION = 2`) into gitignored `output/sprites/<rom_version>/party/`:
+  - `BPLD012.EMI`: `[0]` `ryu_child`, `[1]` `nina_child`, `[2]` `garr`
+  - `BPLD015.EMI`: `[2]` `momo`
+  - `BPLD016.EMI`: `[2]` `peco`
+  - `BPLD034.EMI`: `[2]` `rei_child`
+  - `BPLD247.EMI`: `[1]` `rei_adult`, `[2]` `ryu_adult`
+  - `BPLD278.EMI`: `[2]` `nina_adult`
+- Uses `SLUS_004.22`-verified EMI outer type-1 decompression (`0x80164028`), 512-byte ring LZSS texture decompression (`0x8014E958`, initial ring cursor `r = 0x01EE`), and 5-bit indexed pixel streams.
+
+### Enemy Formations (`FormationObject`, `BIN/WORLD*/AREA*.EMI`)
+- Each `FormationObject` record (`tables/struct_formation.txt`) stores 8 monster slot bytes (`0xFF` = empty slot) indexing strictly into that `AREAxxx.EMI`'s local `MonsterObject` list (`available_enemies`), plus a 1-byte `appearance_rate` (`0` = scripted/boss/unused slot).
+- Because each `AREAxxx.EMI` only loads its own local monster VRAM sheets, `--formation-mode` (`genepool/formations.py`) remixes exclusively within each area's eligible non-boss/non-protected `available_enemies` pool and leaves `appearance_rate == 0`, bosses, `65535` HP sentinels, and protected prologue/ambush areas (`002`, `004`, `011`, `024`) untouched.
 
 ---
 

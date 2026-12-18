@@ -14,8 +14,8 @@ The Companion Wiki is a zero-build, zero-server static single-page application d
 
 - **Entry point & directory layout**:
   - `wiki.html` lives at the repository root so `output/` remains a strict child path. Chrome, Edge, and Firefox allow classic `<script>` loading of relative child paths under `file://`.
-  - Static frontend assets live under `wiki/` (`styles.css`, `data.js`, `render.js`, `app.js`).
-  - Local generated data lives under gitignored `output/` (`output/vanilla_baseline_<rom_version>.{json,js}`, `output/sprites/<rom_version>/manifest.{json,js}` + PNG sprite sheets, `output/seeds/<run_id>.{json,js}`, `output/seeds/registry.js`).
+  - Static frontend assets live under `wiki/` (`styles.css`, `dragon_forms.js`, `data.js`, `render.js`, `app.js`).
+  - Local generated data lives under gitignored `output/` (`output/vanilla_baseline_<rom_version>.{json,js}`, `output/sprites/<rom_version>/manifest.{json,js}` + monster and `party/` PNG sprite sheets, `output/seeds/<run_id>.{json,js}`, `output/seeds/registry.js`).
 - **Strict zero-dependency frontend rules**:
   - Use classic `<script>` tags only. Never use `<script type="module">` or ES `import`/`export` syntax (blocked by browser CORS rules over `file://`).
   - Never use `fetch()` or `XMLHttpRequest` for local files. Auto-discovery uses classic `<script>` wrappers calling `window.__ACCURSED_BROOD_WIKI__`.
@@ -37,12 +37,13 @@ Backend export is owned by `genepool/companion_wiki.py` (single top-level entry 
 
 ### Versioning & Deterministic Run Identity
 - Both **Seed Manifest** and **Vanilla Baseline** documents carry `"schema_version": 1` and `"rom_version"` (`"BOF3_1.0"` or `"BOF3_1.1"`).
-- Each Run's deterministic `run_id` has the form `run_<seed>_<preset>_v<version>_<opt_hash>`, where `<opt_hash>` is an 8-character SHA-256 digest of the canonical option set (ROM revision, randomizer version, preset, normalized flags, randomness, difficulty, class mode, master kits, gene mode, EXP/Zenny/Drop multipliers, guardrail flags, and activated codes).
+- Each Run's deterministic `run_id` has the form `run_<seed>_<preset>_v<version>_<opt_hash>`, where `<opt_hash>` is an 8-character SHA-256 digest of the canonical option set (ROM revision, randomizer version, preset, normalized flags, randomness, difficulty, class mode, master kits, gene mode, loot mode, formation mode, EXP/Zenny/Drop multipliers, guardrail flags, QoL patches, and activated codes).
+- Vanilla Baselines carry `"items_schema": 2` and `"abilities_schema": 3`; stale cached baselines with older schemas automatically refresh on the next Run.
 - Re-running the exact same Seed and option set overwrites that Run's Seed Manifest in place without duplicating registry entries or invalidating **Checklist** progress stored under `run_id`. Changing any option, preset, or ROM revision produces a distinct `run_id`.
 
 ### Per-ROM-Revision Vanilla Baseline & Sprite Caching
 - Per ADR 0001, unmodified ROM values are extracted from each `TableObject`'s retained `old_data` during a local Run and cached per ROM revision under `output/vanilla_baseline_<rom_version>.json` (+ `.js` classic script wrapper).
-- Monster battle sprites and multi-frame animations are extracted directly from the PSX ROM by `genepool/bof3_sprites.py` (automatically on local runs when `rom_path` is available, or via `python -m genepool.bof3_sprites <rom.bin>`) and cached under gitignored `output/sprites/<rom_version>/` (`manifest.json`, `manifest.js`, and horizontal PNG sprite sheets). When no local sprite cache is present, the Bestiary degrades cleanly without broken images.
+- Monster battle sprites (`168` monsters) and playable party battle sprites (`6` characters across `9` Child/Adult forms under `party/`) are extracted directly from the PSX ROM by `genepool/bof3_sprites.py` (`SPRITES_SCHEMA_VERSION = 2`, automatically on local runs when `rom_path` is available, or via `python -m genepool.bof3_sprites <rom.bin>`) and cached under gitignored `output/sprites/<rom_version>/`. When no local sprite cache is present, the Bestiary and Party views degrade cleanly (showing character monogram crests for party members) without broken images.
 - Never parse plain-text Spoiler Logs and never commit ROM-derived Vanilla Baseline tables or sprite sheets into git.
 
 ### Auto-Healing Local Script Registry
@@ -133,8 +134,8 @@ python -m unittest discover -s tests
 Open `wiki.html` directly over `file://` in a desktop browser and confirm zero console/page errors across:
 1. **Empty State**: With no `output/seeds/registry.js`, Empty State renders cleanly with dropzone and CLI instructions.
 2. **Auto-Discovery & Run Switching**: After running `randomizer.py` at least twice, both Runs appear in the header selector and switch cleanly in one tab.
-3. **Spoiler Overview**: Run Telemetry strip + Copy Share String, Party & Assigned Classes, Guardrails Highlights (`Show more`), 3-column Dragon Genes, Curated Masters, and zero horizontal overflow on desktop & ~1024px viewports.
-4. **All 10 Categories & Normalization**: Masters, Characters & Classes (`Active Party` + `Classes Catalog`), Dragon Genes (`Changed only`), Monsters (tier pills, `Changed only`, grouped multi-slot variants, dual-layer stat bars, decoded resistances), Abilities (three-layer What It Does summary, signed Power/Mod, Target + Field badges, all 9 elements incl. `Death`, Category & Examinable filters, Vanilla vs. Active Run property & source diffs, per-slot `slots[]` breakdown, reverse cross-links), Equipment & Items (static stats + mutable diffs + reverse cross-links), Shops, Manillos, Chests (`Changed only`), and Guardrails.
+3. **Spoiler Overview**: Run Telemetry strip (with class mode, formation mode & Copy Share String), Party & Assigned Classes (with party battle sprites or crests and `Primary / Secondary` dual-class badges when in `hybrid` mode), Guardrails Highlights (`Show more`), 3-column Dragon Genes, Curated Masters, and zero horizontal overflow on desktop & ~1024px viewports.
+4. **All 10 Categories & Normalization**: Masters, Characters & Classes (`Active Party` + `Classes Catalog` with `Primary`/`Secondary` badges + Child/Adult party sprite stage), Dragon Genes (`Locations` + interactive `Form Matrix` / `#/dragon-forms` alias wired live to `#/checklist` with `Infinity` toggle and `Craftable Now` / `Missing 1 Gene` / `Locked` filters), Monsters (tier pills, `Changed only`, grouped multi-slot variants, dual-layer stat bars, decoded resistances), Abilities (three-layer What It Does summary, signed Power/Mod, Target + Field badges, all 9 elements incl. `Death`, Category & Examinable filters, Vanilla vs. Active Run property & source diffs, per-slot `slots[]` breakdown, reverse cross-links), Equipment & Items (static stats + `FIRST.EMI` help-text descriptions + hover tooltips + mutable diffs + reverse cross-links), Shops, Manillos, Chests (`Changed only`), and Guardrails.
 5. **Inspector Drawer & `Full Page ↗`**: Clicking rows opens the sticky right drawer without losing scroll; `Full Page ↗` renders side-by-side Vanilla vs. Active Run split tables.
 6. **`Ctrl+K` Command Palette**: Searches across all 10 categories, jumps directly to hits, and closes cleanly on `Escape`.
 7. **Theme Toggle**: `☀ Ryu` / `☾ Teepo` switches cleanly and persists across reload.

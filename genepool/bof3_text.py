@@ -49,6 +49,90 @@ _SENTINEL_CHECKS: Tuple[Tuple[int, str], ...] = (
     (0x0E6, "flame"),
 )
 
+ITEM_HELP_SENTINELS: Tuple[Tuple[int, str], ...] = (
+    (0x001, "hp"),
+    (0x019, "power"),
+    (0x033, "pwr"),
+    (0x077, "def"),
+)
+
+
+def has_item_help_sentinels(strings: Mapping[int, str]) -> bool:
+    """Return True when ``strings`` contains verified item/equipment help entries."""
+    if not strings:
+        return False
+    for idx, expected_sub in ITEM_HELP_SENTINELS:
+        text = str(strings.get(idx, "")).lower()
+        if expected_sub not in text:
+            return False
+    return True
+
+
+def _raw_field(obj: Any, attr: str, *, vanilla: bool) -> Any:
+    old_data = getattr(obj, "old_data", None)
+    if vanilla and isinstance(old_data, Mapping) and attr in old_data:
+        return old_data[attr]
+    return getattr(obj, attr, None)
+
+
+def extract_item_help_id(obj: Any, item_type: int, *, vanilla: bool = False) -> int:
+    """Extract the 16-bit ``FIRST.EMI`` help-text ID from an Item/Gear TableObject.
+
+    Verified byte mappings in US ``BOF3_1.1`` ``BIN/ETC/GAME.EMI``:
+      - ``0`` (``ItemObject``): ``unknown[1..2]`` LE uint16
+      - ``1`` (``WeaponObject``): ``unknown3[1..2]`` LE uint16
+      - ``2`` (``ArmorObject``): ``unknown2[1..2]`` LE uint16
+      - ``3`` (``AccessoryObject``): ``unknown2[0..1]`` LE uint16
+      - ``4`` (``KeyItemObject``): ``unknown[0..1]`` LE uint16
+    """
+    explicit = _raw_field(obj, "description_id", vanilla=vanilla)
+    if isinstance(explicit, int) and not isinstance(explicit, bool):
+        return explicit & 0xFFFF
+
+    if item_type == 0:
+        seq = _raw_field(obj, "unknown", vanilla=vanilla)
+        offset = 1
+    elif item_type == 1:
+        seq = _raw_field(obj, "unknown3", vanilla=vanilla)
+        offset = 1
+    elif item_type == 2:
+        seq = _raw_field(obj, "unknown2", vanilla=vanilla)
+        offset = 1
+    elif item_type == 3:
+        seq = _raw_field(obj, "unknown2", vanilla=vanilla)
+        offset = 0
+    elif item_type == 4:
+        seq = _raw_field(obj, "unknown", vanilla=vanilla)
+        offset = 0
+    else:
+        return 0
+
+    if not seq or len(seq) < offset + 2:
+        return 0
+    try:
+        lo = int(seq[offset]) & 0xFF
+        hi = int(seq[offset + 1]) & 0xFF
+    except (TypeError, ValueError, IndexError):
+        return 0
+    return lo | (hi << 8)
+
+
+def resolve_item_help_text(
+    obj: Any,
+    item_type: int,
+    help_strings: Mapping[int, str],
+    *,
+    vanilla: bool = False,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Resolve ``(description_id_hex, description_text)`` for an item/equipment object."""
+    raw_id = extract_item_help_id(obj, item_type, vanilla=vanilla)
+    if not raw_id:
+        return None, None
+    desc_id = f"0x{raw_id:04X}"
+    idx = raw_id & 0x0FFF
+    text = str(help_strings.get(idx, "")).strip() if help_strings else ""
+    return desc_id, (text or None)
+
 
 def decode_bof3_help_str(raw: bytes) -> str:
     """Decode a null-terminated BoF3 ``FIRST.EMI`` help-text byte string cleanly."""

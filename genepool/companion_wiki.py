@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import webbrowser
 
 from .bof3_sprites import extract_monster_sprites
-from .bof3_text import extract_first_emi_help_strings
+from .bof3_text import extract_first_emi_help_strings, resolve_item_help_text
 from .genes import (
     assignments_from_gene_objects,
     load_dragon_genes_config,
@@ -47,6 +47,7 @@ from .wiki_export import build_wiki_payload
 
 SCHEMA_VERSION = 1
 ABILITIES_SCHEMA_VERSION = 3
+ITEMS_SCHEMA_VERSION = 2
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "output"
 DEFAULT_WIKI_HTML_PATH = REPO_ROOT / "wiki.html"
 DEFAULT_ABILITY_MECHANICS_PATH = REPO_ROOT / "data" / "ability_mechanics.json"
@@ -228,6 +229,7 @@ def compute_run_id(
         "master_kits": bool(getattr(options, "master_kits", False)),
         "gene_mode": str(getattr(options, "gene_mode", "flat")),
         "loot_mode": str(getattr(options, "loot_mode", "flat")),
+        "formation_mode": str(getattr(options, "formation_mode", "vanilla")),
         "exp_mult": round(float(getattr(options, "exp_mult", 1.0)), 6),
         "zenny_mult": round(float(getattr(options, "zenny_mult", 1.0)), 6),
         "drop_mult": round(float(getattr(options, "drop_mult", 1.0)), 6),
@@ -449,7 +451,11 @@ def _extract_characters(
             continue
 
         assignment = class_assignments.get(char_key) if class_assignments else None
-        if class_mode == "archetypes" and assignment is not None and hasattr(assignment, "compiled"):
+        primary_id: Optional[str] = None
+        secondary_id: Optional[str] = None
+        primary_name: Optional[str] = None
+        secondary_name: Optional[str] = None
+        if class_mode in ("archetypes", "hybrid") and assignment is not None and hasattr(assignment, "compiled"):
             defn = assignment.compiled.definition
             class_id = defn.id
             class_name = defn.name
@@ -458,7 +464,11 @@ def _extract_characters(
             description = defn.description
             weapons = list(defn.weapons)
             gear = list(defn.equipment)
-            mode_label = "archetypes"
+            mode_label = class_mode
+            primary_id = getattr(assignment, "primary_id", None)
+            secondary_id = getattr(assignment, "secondary_id", None)
+            primary_name = getattr(assignment, "primary_name", None)
+            secondary_name = getattr(assignment, "secondary_name", None)
         elif class_mode == "roleswap" and assignment is not None and hasattr(assignment, "donor_key"):
             donor = str(assignment.donor_key)
             class_id = f"vanilla_{donor}"
@@ -502,6 +512,12 @@ def _extract_characters(
             "grades_lv40": prog["grades_lv40"],
             "spells": prog["spells"],
         }
+        if primary_id:
+            entry["primary_id"] = primary_id
+            entry["primary_name"] = primary_name
+        if secondary_id:
+            entry["secondary_id"] = secondary_id
+            entry["secondary_name"] = secondary_name
         records_list.append(entry)
         records_by_id[char_key] = entry
 
@@ -1875,12 +1891,14 @@ def _extract_equipment(
     configs: Mapping[str, Any],
     *,
     vanilla: bool,
+    help_strings: Optional[Mapping[int, str]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
     """Extract normalized Equipment & Items (static stats clean, mutable fields diffed)."""
     equip_catalog = configs.get("equipment_catalog")
     if equip_catalog is None:
         equip_catalog = load_equipment_categories()
 
+    help_map = help_strings or {}
     weapon_cat_by_id: Dict[int, str] = {}
     if equip_catalog is not None:
         for cat, ids in equip_catalog.weapons.items():
@@ -1920,6 +1938,10 @@ def _extract_equipment(
                 cur_mask = 0
                 old_mask = 0
 
+            description_id, description = resolve_item_help_text(
+                obj, item_type, help_map, vanilla=vanilla
+            )
+
             if vanilla:
                 records_by_id[item_id] = {
                     "id": item_id,
@@ -1927,6 +1949,8 @@ def _extract_equipment(
                     "price": old_price,
                     "equip": _decode_equip_names(old_mask),
                     "equip_mask": old_mask,
+                    "description_id": description_id,
+                    "description": description,
                 }
                 continue
 
@@ -1970,6 +1994,8 @@ def _extract_equipment(
                 "price": cur_price,
                 "equip": equip_list,
                 "equip_mask": cur_mask,
+                "description_id": description_id,
+                "description": description,
                 "changed": changed,
             }
             records_list.append(entry)
@@ -2050,11 +2076,14 @@ def build_vanilla_baseline(
         help_strings=help_strings,
         mechanics_map=mechanics_map,
     )
-    _, equipment_by_id = _extract_equipment(tbls, cfgs, vanilla=True)
+    _, equipment_by_id = _extract_equipment(
+        tbls, cfgs, vanilla=True, help_strings=help_strings
+    )
 
     return {
         "schema_version": SCHEMA_VERSION,
         "abilities_schema": ABILITIES_SCHEMA_VERSION,
+        "items_schema": ITEMS_SCHEMA_VERSION,
         "rom_version": str(rom_version),
         "extracted_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "first_emi_descriptions": first_emi_meta,
@@ -2078,12 +2107,14 @@ def _options_summary(
     random_degree: float,
     difficulty: float,
     activated_codes: Sequence[str],
+    formation_report: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    return {
+    options_obj = {
         "class_mode": getattr(options, "class_mode", None) or "legacy",
         "masters": "curated" if bool(getattr(options, "master_kits", False)) else "legacy",
         "genes": str(getattr(options, "gene_mode", "flat")),
         "loot_mode": str(getattr(options, "loot_mode", "flat")),
+        "formation_mode": str(getattr(options, "formation_mode", "vanilla")),
         "random_degree": round(float(random_degree), 4),
         "difficulty": round(float(difficulty), 4),
         "exp_mult": float(getattr(options, "exp_mult", 1.0)),
@@ -2103,6 +2134,13 @@ def _options_summary(
         },
         "codes": sorted({str(c).strip().lower() for c in activated_codes if str(c).strip()}),
     }
+    if formation_report is not None:
+        options_obj["formations"] = (
+            formation_report.to_dict()
+            if hasattr(formation_report, "to_dict")
+            else dict(formation_report)
+        )
+    return options_obj
 
 
 def build_seed_manifest(
@@ -2122,6 +2160,7 @@ def build_seed_manifest(
     configs: Optional[Mapping[str, Any]] = None,
     assignments: Optional[Mapping[str, Any]] = None,
     guardrail_report: Optional[Any] = None,
+    formation_report: Optional[Any] = None,
     first_emi_bytes: Optional[bytes] = None,
     ability_descriptions: Optional[Mapping[int, str]] = None,
 ) -> Dict[str, Any]:
@@ -2176,7 +2215,9 @@ def build_seed_manifest(
         help_strings=help_strings,
         mechanics_map=mechanics_map,
     )
-    equipment_list, _ = _extract_equipment(tbls, cfgs, vanilla=False)
+    equipment_list, _ = _extract_equipment(
+        tbls, cfgs, vanilla=False, help_strings=help_strings
+    )
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -2193,6 +2234,7 @@ def build_seed_manifest(
             random_degree=random_degree,
             difficulty=difficulty,
             activated_codes=activated_codes,
+            formation_report=formation_report,
         ),
         "categories": {
             "masters": masters_list,
@@ -2239,6 +2281,7 @@ def _ensure_vanilla_baseline(
                 or cached_payload.get("schema_version") != SCHEMA_VERSION
                 or cached_payload.get("rom_version") != str(rom_version)
                 or int(cached_payload.get("abilities_schema", 1)) < ABILITIES_SCHEMA_VERSION
+                or int(cached_payload.get("items_schema", 1)) < ITEMS_SCHEMA_VERSION
             ):
                 needs_extract = True
             elif (first_emi_bytes is not None or ability_descriptions is not None) and not (
@@ -2410,6 +2453,7 @@ def export_companion_wiki_run(
     configs: Optional[Mapping[str, Any]] = None,
     assignments: Optional[Mapping[str, Any]] = None,
     guardrail_report: Optional[Any] = None,
+    formation_report: Optional[Any] = None,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     wiki_html_path: Path = DEFAULT_WIKI_HTML_PATH,
     refresh_baseline: bool = False,
@@ -2460,6 +2504,7 @@ def export_companion_wiki_run(
         configs=configs,
         assignments=assignments,
         guardrail_report=guardrail_report,
+        formation_report=formation_report,
         first_emi_bytes=first_emi_bytes,
         ability_descriptions=ability_descriptions,
     )
