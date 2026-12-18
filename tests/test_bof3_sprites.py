@@ -26,12 +26,15 @@ from genepool.bof3_sprites import (
     clut_xy,
     decode_animation,
     decode_monster_name,
+    decompress_emi_type1,
     encode_png,
     extract_monster_sprites,
     parse_scene_table,
     parse_script_table,
     psx_color_to_rgba,
     resolve_boss_transform_scene,
+    unpack_bpl_tex_5bit,
+    unpack_bpl_tex_lzss,
     walk_setup_stream_type7,
 )
 from genepool.companion_wiki import rebuild_seed_registry
@@ -355,6 +358,105 @@ class SpriteCodecTests(unittest.TestCase):
             self.assertTrue(manifest_js.exists())
             reg_text = reg_path.read_text(encoding="utf-8")
             self.assertIn('"sprites":{"BOF3_1.1":"output/sprites/BOF3_1.1/manifest.js"}', reg_text)
+
+    def test_party_sprite_codecs_and_synthetic_bplchar_extraction(self):
+        # 1. Test 5-bit packing (3 pixels per uint16)
+        packed = struct.pack("<2H", (3 << 10) | (2 << 5) | 1, (6 << 10) | (5 << 5) | 4)
+        self.assertEqual(list(unpack_bpl_tex_5bit(packed, 3, 1)), [1, 2, 3, 4, 5, 6])
+
+        # 2. Test 512-byte ring LZSS (literal run of 4 bytes)
+        lz_tex = bytes([0x0F, 1, 2, 3, 4])
+        self.assertEqual(list(unpack_bpl_tex_lzss(lz_tex, 4)), [1, 2, 3, 4])
+
+        # 3. Test EMI type=1 compression stream (literal run + backreference + 0xFF end)
+        raw_payload = b"ABCDABCD"
+        # literal count=4 -> byte = 0x20 - 4 = 0x1C; backreference len=4 (0x01), dist=4 -> b=(7<<5)|1=0xE1, b2=0xFC
+        comp = struct.pack("<I", len(raw_payload)) + bytes([0xFF, 0xFF, 0x1C]) + b"ABCD" + bytes([0xE1, 0xFC, 0xFF])
+        self.assertEqual(decompress_emi_type1(comp), raw_payload)
+
+        # 4. Build synthetic BPLD012.EMI with 3 character blocks (slot 0=ryu child, 1=nina child, 2=garr)
+        def _make_char_block(color_word: int) -> bytes:
+            # 1 texture (w=4 -> stride=8, h=8, flags=1), 1 palette (32 colors), 1 anim, 6 actions
+            tex_pix = bytearray()
+            # 8x8 = 64 pixels -> 22 uint16 words of all pixel index 1
+            word = (1 << 10) | (1 << 5) | 1
+            for _ in range(22):
+                tex_pix.extend(struct.pack("<H", word))
+            tex_hdr = struct.pack("<HHII", 4, 8, 1, 0)[:8]  # 8-byte header for flags=1
+            tex_tbl = struct.pack("<I", 4) + tex_hdr + bytes(tex_pix)
+
+            pal_words = [0] * 32
+            pal_words[1] = color_word
+            pal_tbl = struct.pack("<I", 4) + struct.pack("<32H", *pal_words)
+
+            anim_bytes = _encode_anim_bytes(steps=[(3, 0)], frames=[[(0, 0, 0, 0, 0)]])
+            anim_tbl = struct.pack("<H", 2) + anim_bytes
+
+            # Actions 0..5 all point to tex 0, anim 0, flip 0 (except action 5 -> flip 1)
+            act_tbl = bytearray()
+            for ai in range(6):
+                act_tbl.extend([0, 0, 1 if ai == 5 else 0])
+            act_tbl.extend([0xFF, 0xFF, 0xFF])
+
+            off0 = 16
+            off1 = off0 + len(tex_tbl)
+            off2 = off1 + len(pal_tbl)
+            off3 = off2 + len(anim_tbl)
+            return struct.pack("<4I", off0, off1, off2, off3) + tex_tbl + pal_tbl + anim_tbl + bytes(act_tbl)
+
+        c0 = _make_char_block(0x001F)  # red
+        c1 = _make_char_block(0x03E0)  # green
+        c2 = _make_char_block(0x7C00)  # blue
+        o0 = 12
+        o1 = o0 + len(c0)
+        o2 = o1 + len(c1)
+        combined = struct.pack("<3I", o0, o1, o2) + c0 + c1 + c2
+        # Encode combined purely as EMI type=1 literal blocks (15 bytes max per 0x11 token, or 0x10 + len-16)
+        comp_stream = bytearray(struct.pack("<I", len(combined)) + bytes([0xFF, 0xFF]))
+        pos = 0
+        while pos < len(combined):
+            chunk = combined[pos : pos + 255]
+            if len(chunk) >= 16:
+                comp_stream.append(0x10)
+                comp_stream.append(len(chunk) - 16)
+            else:
+                comp_stream.append(0x20 - len(chunk))
+            comp_stream.extend(chunk)
+            pos += len(chunk)
+        comp_stream.append(0xFF)
+        bpld012 = _build_emi([(0x8003B800, 1, bytes(comp_stream))])
+
+        first_emi = _build_emi([(0x8001A000, 0x08, b"\x00" * 64)])
+        vfs = {
+            "SLUS_004.22": _build_synthetic_exe(AREA_PROGRAM_BASE),
+            "BIN/ETC/FIRST.EMI": first_emi,
+            "BIN/BPLCHAR/BPLD012.EMI": bpld012,
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "output"
+            # Seed a stale v1 manifest first to verify automatic v1 -> v2 cache upgrade
+            sdir = out_dir / "sprites" / "BOF3_1.1"
+            sdir.mkdir(parents=True, exist_ok=True)
+            (sdir / "manifest.json").write_text(
+                json.dumps({"schema_version": 1, "rom_version": "BOF3_1.1", "monsters": {"old": {}}}),
+                encoding="utf-8",
+            )
+
+            manifest = extract_monster_sprites(
+                output_dir=out_dir,
+                rom_version="BOF3_1.1",
+                file_provider=(vfs.get, []),
+            )
+            self.assertEqual(manifest["schema_version"], SPRITES_SCHEMA_VERSION)
+            self.assertEqual(manifest["party_count"], 3)
+            self.assertIn("ryu", manifest["party"])
+            self.assertIn("nina", manifest["party"])
+            self.assertIn("garr", manifest["party"])
+            ryu_idle = manifest["party"]["ryu"]["forms"]["child"]["animations"][0]
+            self.assertEqual(ryu_idle["label"], "Idle")
+            self.assertTrue((Path(tmp) / ryu_idle["sheet"]).exists())
+            _parse_png_chunks((Path(tmp) / ryu_idle["sheet"]).read_bytes())
 
 
 if __name__ == "__main__":

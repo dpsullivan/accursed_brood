@@ -8,10 +8,12 @@ from randomtools.interface import (
     run_interface, clean_and_write, finish_interface,
     get_activated_codes, get_flags, get_outfile, get_sourcefile)
 from genepool.class_assigner import (
-    assign_archetypes, assign_vanilla_role_swap,
-    format_archetype_spoiler, format_vanilla_swap_spoiler)
+    assign_archetypes, assign_hybrid_archetypes, assign_vanilla_role_swap,
+    format_archetype_spoiler, format_hybrid_spoiler, format_vanilla_swap_spoiler)
 from genepool.companion_wiki import (
     export_companion_wiki_run, open_companion_wiki)
+from genepool.formations import (
+    apply_guarded_formations, format_formations_spoiler)
 from genepool.genes import (
     apply_gene_assignments, assign_dragon_genes,
     assignments_from_gene_objects, format_genes_spoiler,
@@ -59,8 +61,10 @@ _MASTER_KITS_APPLIED = False
 _GENES_APPLIED = False
 _SHOPS_LOOT_APPLIED = False
 _CHESTS_LOOT_APPLIED = False
+_FORMATIONS_APPLIED = False
 SHOP_LOOT_REPORT = None
 CHEST_LOOT_REPORT = None
+FORMATION_REPORT = None
 SHARE_STRING = None
 RUN_OPTIONS = RunOptions()
 CRASH_BLACKLIST = load_crash_blacklist()
@@ -211,6 +215,20 @@ def apply_curated_class_mode():
         )
         CLASS_ASSIGNMENTS = assignments
         CLASS_SPOILER_TEXT = format_archetype_spoiler(assignments)
+    elif mode == 'hybrid':
+        equip_catalog = load_equipment_categories()
+        classes = load_classes(equipment_catalog=equip_catalog)
+        assignments = assign_hybrid_archetypes(classes, equip_catalog, random)
+        apply_archetype_assignments(
+            assignments,
+            base_stats_cls=BaseStatsObject,
+            weapon_cls=WeaponObject,
+            armor_cls=ArmorObject,
+            accessory_cls=AccessoryObject,
+            apply_equipment_permissions=True,
+        )
+        CLASS_ASSIGNMENTS = assignments
+        CLASS_SPOILER_TEXT = format_hybrid_spoiler(assignments)
     elif mode == 'roleswap':
         snapshots = capture_vanilla_snapshots(BaseStatsObject, AbilityObject)
         assignments = assign_vanilla_role_swap(snapshots, random)
@@ -225,6 +243,27 @@ def apply_curated_class_mode():
         CLASS_ASSIGNMENTS = assignments
         CLASS_SPOILER_TEXT = format_vanilla_swap_spoiler(assignments)
     _CLASS_MODE_APPLIED = True
+
+
+def apply_formation_mode():
+    global FORMATION_REPORT, _FORMATIONS_APPLIED
+    if _FORMATIONS_APPLIED:
+        return
+    opts = get_run_options()
+    if opts.formation_mode == 'vanilla':
+        return
+    # Warm cached MonsterObject.is_boss from vanilla FormationObject data
+    # before mutating any FormationObject.monster_indexes.
+    for monster in MonsterObject.every:
+        _ = monster.is_boss
+    FormationObject.class_reseed('genepool_formations_' + opts.formation_mode)
+    FORMATION_REPORT = apply_guarded_formations(
+        FormationObject.every,
+        mode=opts.formation_mode,
+        rng=random,
+        tiers_config=ENCOUNTER_TIERS,
+    )
+    _FORMATIONS_APPLIED = True
 
 
 class NameMixin(TableObject):
@@ -2330,13 +2369,14 @@ def write_spoiler(all_objects):
     f.write('Share String: {0}\n'.format(share_str))
     qol_labels = active_qol_labels(opts)
     f.write(
-        'Options: class_mode={0} | masters={1} | genes={2} | loot={3} | '
-        'EXP={4:g}x | Zenny={5:g}x | Drop={6:g}x | '
-        'Guardrails(crash={7}, tiers={8}, weapons={9}) | QoL={10}\n'.format(
+        'Options: class_mode={0} | masters={1} | genes={2} | loot={3} | formations={4} | '
+        'EXP={5:g}x | Zenny={6:g}x | Drop={7:g}x | '
+        'Guardrails(crash={8}, tiers={9}, weapons={10}) | QoL={11}\n'.format(
             opts.class_mode or 'legacy',
             'curated' if opts.master_kits else 'legacy',
             opts.gene_mode,
             opts.loot_mode,
+            opts.formation_mode,
             opts.exp_mult, opts.zenny_mult, opts.drop_mult,
             'ON' if opts.crash_guard else 'OFF',
             'ON' if opts.tier_clamp else 'OFF',
@@ -2415,6 +2455,9 @@ def write_spoiler(all_objects):
 
     f.write('8. GUARDRAILS\n\n')
     f.write(format_guardrails_spoiler(GUARDRAIL_REPORT) + '\n')
+    if FORMATION_REPORT is not None:
+        f.write('\n9. FORMATIONS\n\n')
+        f.write(format_formations_spoiler(FORMATION_REPORT) + '\n')
 
     f.close()
 
@@ -2505,6 +2548,7 @@ def export_wiki_manifest():
         configs=configs,
         assignments=assignments,
         guardrail_report=GUARDRAIL_REPORT,
+        formation_report=FORMATION_REPORT,
         first_emi_bytes=_read_first_emi_readonly(),
         rom_path=get_sourcefile(),
     )
@@ -2656,7 +2700,7 @@ if __name__ == '__main__':
                        if isinstance(g, type) and issubclass(g, TableObject)
                        and g not in [TableObject]]
         codes = {
-            'archetypes': ['archetypes', 'classes'],
+            'archetypes': ['archetypes'],
             'roleswap': ['roleswap', 'vanillaswap'],
             'easymodo': ['easymodo'],
             'equipanything': ['equipanything'],
@@ -2745,6 +2789,11 @@ if __name__ == '__main__':
         if 'abilonym' in get_activated_codes():
             abiltxt = input('Ability names text file? ')
             activate_abilonym(abiltxt)
+
+        if _resolved_opts.formation_mode != 'vanilla':
+            print('FORMATION MODE ACTIVATED: %s'
+                  % _resolved_opts.formation_mode.upper())
+            apply_formation_mode()
 
         write_seed_number()
         rewrite_master_list()

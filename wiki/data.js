@@ -232,8 +232,16 @@
     });
 
     (cats.genes || []).forEach(function (g) {
-      pushIfMatch(22, 'Dragon Gene', g.gene + ' Gene', g.tier + ' Tier · ' + g.location, '#/genes', null, g.gene + ' ' + g.location + ' ' + g.tier + ' ' + (g.vanilla_gene || ''));
+      pushIfMatch(22, 'Dragon Gene', g.gene + ' Gene', g.tier + ' Tier · ' + g.location, '#/genes', 'genes:' + g.id, g.gene + ' ' + g.location + ' ' + g.tier + ' ' + (g.vanilla_gene || ''));
     });
+
+    var dfCat = window.DRAGON_FORMS_CATALOG;
+    if (dfCat && Array.isArray(dfCat.forms)) {
+      dfCat.forms.forEach(function (f) {
+        var rTxt = (f.recipes || []).map(function (r) { return (r.genes || []).join(' + '); }).join(' ');
+        pushIfMatch(21, 'Dragon Form', f.name, f.tier + ' · ' + f.element + ' · ' + f.role, '#/dragon-forms', null, f.name + ' ' + f.element + ' ' + f.role + ' ' + (f.abilities || []).join(' ') + ' ' + rTxt);
+      });
+    }
 
     (cats.monsters || []).forEach(function (m) {
       var slotTxt = (m.variants || []).map(function (v) { return v.slot; }).join(', ');
@@ -282,7 +290,7 @@
     });
 
     (cats.equipment || []).forEach(function (e) {
-      pushIfMatch(18, 'Gear / Item', e.name, e.kind + (e.price ? ' · ' + e.price + 'Z' : ''), '#/equipment/' + encodeURIComponent(e.id), 'equipment:' + e.id, e.name + ' ' + e.kind + ' ' + (e.equip || []).join(' '));
+      pushIfMatch(18, 'Gear / Item', e.name, e.kind + (e.price ? ' · ' + e.price + 'Z' : '') + (e.description ? ' · ' + e.description : ''), '#/equipment/' + encodeURIComponent(e.id), 'equipment:' + e.id, e.name + ' ' + e.kind + ' ' + (e.equip || []).join(' ') + ' ' + (e.description || ''));
     });
 
     (cats.shops || []).forEach(function (s) {
@@ -344,9 +352,19 @@
         label: g.gene + ' Gene',
         group: (g.tier || 'Early') + ' Tier',
         sub: g.location,
-        route: '#/genes'
+        route: '#/genes/' + encodeURIComponent(g.id)
       };
     });
+    if (geneItems.length) {
+      var infMeta = (window.DRAGON_FORMS_CATALOG && window.DRAGON_FORMS_CATALOG.infinity_gene) || {};
+      geneItems.push({
+        key: 'gene:infinity',
+        label: 'Infinity Gene',
+        group: 'Late Tier',
+        sub: infMeta.location || 'Caer Xhan (Fixed Story Gene — Not Randomized)',
+        route: '#/dragon-forms'
+      });
+    }
 
     // 2. Masters & Master Skills
     var masterItems = [];
@@ -495,6 +513,129 @@
     return parts.join('|');
   }
 
+  function evaluateDragonForms(manifest, checklistMap) {
+    var catalog = window.DRAGON_FORMS_CATALOG || { forms: [], infinity_gene: {} };
+    var genes = (manifest && manifest.categories && manifest.categories.genes) || [];
+    var map = checklistMap || {};
+    var infMeta = catalog.infinity_gene || {};
+
+    var geneToPedestal = {};
+    var collectedSet = {};
+    var geneOrder = [];
+
+    genes.forEach(function (g) {
+      var nameKey = String(g.gene || '').toLowerCase();
+      geneToPedestal[nameKey] = g;
+      if (map['gene:' + g.id]) {
+        collectedSet[nameKey] = true;
+      }
+      geneOrder.push({
+        name: g.gene,
+        checkKey: 'gene:' + g.id,
+        pedestalId: g.id,
+        tier: g.tier || 'Early',
+        location: g.location || '',
+        collected: !!map['gene:' + g.id]
+      });
+    });
+
+    var infPedestal = {
+      id: 'infinity',
+      index: 17,
+      gene: 'Infinity',
+      tier: infMeta.tier || 'Late',
+      location: infMeta.location || 'Caer Xhan (Fixed Story Gene — Not Randomized)',
+      vanilla_gene: 'Infinity',
+      description: infMeta.description || 'Fixed story Dragon Gene used for Kaiser forms.',
+      is_fixed: true
+    };
+    geneToPedestal['infinity'] = infPedestal;
+    if (map['gene:infinity']) {
+      collectedSet['infinity'] = true;
+    }
+    geneOrder.push({
+      name: 'Infinity',
+      checkKey: 'gene:infinity',
+      pedestalId: 'infinity',
+      tier: infPedestal.tier,
+      location: infPedestal.location,
+      collected: !!map['gene:infinity'],
+      isFixed: true
+    });
+
+    var counts = { all: 0, craftable: 0, missing_one: 0, locked: 0 };
+    var evaluatedForms = (catalog.forms || []).map(function (form) {
+      var bestMissingCount = 99;
+      var evaluatedRecipes = (form.recipes || []).map(function (rec) {
+        var reqGenes = rec.genes || [];
+        var missing = [];
+        var collected = [];
+        reqGenes.forEach(function (gName) {
+          var key = String(gName || '').toLowerCase();
+          var ped = geneToPedestal[key] || null;
+          var isDone = !!collectedSet[key];
+          var badge = {
+            name: gName,
+            collected: isDone,
+            pedestalId: ped ? ped.id : null,
+            checkKey: ped ? ('gene:' + ped.id) : null,
+            location: ped ? ped.location : '',
+            tier: ped ? ped.tier : ''
+          };
+          if (isDone) collected.push(badge);
+          else missing.push(badge);
+        });
+        if (missing.length < bestMissingCount) bestMissingCount = missing.length;
+        return {
+          label: rec.label || '',
+          genes: reqGenes,
+          badges: reqGenes.map(function (gName) {
+            var key = String(gName || '').toLowerCase();
+            var ped = geneToPedestal[key] || null;
+            return {
+              name: gName,
+              collected: !!collectedSet[key],
+              pedestalId: ped ? ped.id : null,
+              checkKey: ped ? ('gene:' + ped.id) : null,
+              location: ped ? ped.location : '',
+              tier: ped ? ped.tier : ''
+            };
+          }),
+          missingCount: missing.length,
+          craftable: missing.length === 0
+        };
+      });
+
+      var status = bestMissingCount === 0 ? 'craftable' : (bestMissingCount === 1 ? 'missing_one' : 'locked');
+      counts.all += 1;
+      counts[status] += 1;
+
+      return {
+        id: form.id,
+        name: form.name,
+        tier: form.tier || 'Mid',
+        element: form.element || '',
+        role: form.role || '',
+        ap_cost: form.ap_cost || '',
+        party_absorb: !!form.party_absorb,
+        berserk: !!form.berserk,
+        abilities: form.abilities || [],
+        notes: form.notes || '',
+        status: status,
+        bestMissingCount: bestMissingCount,
+        recipes: evaluatedRecipes
+      };
+    });
+
+    return {
+      infinityPedestal: infPedestal,
+      geneToPedestal: geneToPedestal,
+      geneOrder: geneOrder,
+      counts: counts,
+      forms: evaluatedForms
+    };
+  }
+
   window.WikiData = {
     CATEGORIES: CATEGORIES,
     ELEMENTS: ELEMENTS,
@@ -508,6 +649,7 @@
     getItemSources: getItemSources,
     getAbilitySources: getAbilitySources,
     globalSearch: globalSearch,
-    buildChecklist: buildChecklist
+    buildChecklist: buildChecklist,
+    evaluateDragonForms: evaluateDragonForms
   };
 })();

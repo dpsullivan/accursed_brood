@@ -1,9 +1,9 @@
-"""Pure-stdlib Breath of Fire III PSX monster sprite and animation extractor.
+"""Pure-stdlib Breath of Fire III PSX monster & party battle sprite extractor.
 
-Decodes enemy sprites and multi-frame battle animations directly from a PSX
-Mode 2/2352 ``.bin`` disc image into horizontal sprite-sheet PNGs and a
-Companion Wiki manifest (``manifest.json`` + classic ``manifest.js``) under
-``output/sprites/<rom_version>/``.
+Decodes enemy and playable party battle sprites and multi-frame animations
+directly from a PSX Mode 2/2352 ``.bin`` disc image into horizontal
+sprite-sheet PNGs and a Companion Wiki manifest (``manifest.json`` + classic
+``manifest.js``) under ``output/sprites/<rom_version>/``.
 
 Usage:
     python -m genepool.bof3_sprites "roms/Breath of Fire III (v1.1) (Track 1).bin"
@@ -26,7 +26,7 @@ import zlib
 from .bof3_text import extract_first_emi_help_strings
 from .schema import REPO_ROOT
 
-SPRITES_SCHEMA_VERSION = 1
+SPRITES_SCHEMA_VERSION = 2
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "output"
 
 # PSX executable & area program addresses (verified on US SLUS-004.22)
@@ -58,6 +58,28 @@ UPLOAD_Y_LIMIT = 501
 TICK_MS = 2002.0 / 60.0
 JUMP_OPCODE = 0x80
 MAX_BOSS_ANIMS = 10
+
+# Verified US BOF3 BPLCHAR archives covering all 9 playable party battle forms
+# (archive path, character slot index, char_id, form_id, form_label, character_name).
+PARTY_BPLCHAR_SOURCES: Tuple[Tuple[str, int, str, str, str, str], ...] = (
+    ("BIN/BPLCHAR/BPLD247.EMI", 2, "ryu", "adult", "Adult", "Ryu"),
+    ("BIN/BPLCHAR/BPLD012.EMI", 0, "ryu", "child", "Child", "Ryu"),
+    ("BIN/BPLCHAR/BPLD278.EMI", 2, "nina", "adult", "Adult", "Nina"),
+    ("BIN/BPLCHAR/BPLD012.EMI", 1, "nina", "child", "Child", "Nina"),
+    ("BIN/BPLCHAR/BPLD012.EMI", 2, "garr", "default", "Default", "Garr"),
+    ("BIN/BPLCHAR/BPLD247.EMI", 1, "rei", "adult", "Adult", "Rei"),
+    ("BIN/BPLCHAR/BPLD034.EMI", 2, "rei", "child", "Child", "Rei"),
+    ("BIN/BPLCHAR/BPLD015.EMI", 2, "momo", "default", "Default", "Momo"),
+    ("BIN/BPLCHAR/BPLD016.EMI", 2, "peco", "default", "Default", "Peco"),
+)
+
+# Isometric front-facing (player side) action slot preferences per character.
+PARTY_ACTION_SPECS: Tuple[Tuple[Tuple[int, ...], str], ...] = (
+    ((5, 4), "Idle"),
+    ((0, 1), "Attack"),
+    ((8, 9), "Special"),
+    ((12, 13), "Victory"),
+)
 
 SPRITE_SIZES_DEFAULT: Tuple[Tuple[int, int], ...] = tuple(
     (((i % 4) + 1) * 8, ((i // 4) + 1) * 8) for i in range(16)
@@ -798,6 +820,397 @@ def render_animation_sheet(
     )
 
 
+def decompress_emi_type1(blob: bytes) -> bytes:
+    """Decompress a Breath of Fire III ``file_type == 1`` EMI payload (``SLUS_004.22 @ 0x80164028``)."""
+    if len(blob) < 6:
+        return b""
+    uncomp_size = struct.unpack_from("<I", blob, 0)[0]
+    if uncomp_size == 0 or uncomp_size > 0x400000:
+        return b""
+    out = bytearray()
+    pos = 6
+    n = len(blob)
+    while pos < n and len(out) < uncomp_size:
+        b = blob[pos]
+        pos += 1
+        if b == 0xFF:
+            break
+        if b & 0x10:
+            count = 0x20 - (b & 0x1F)
+            if count == 16:
+                if pos >= n:
+                    break
+                count += blob[pos]
+                pos += 1
+            out.extend(blob[pos : pos + count])
+            pos += count
+        else:
+            if pos >= n:
+                break
+            b2 = blob[pos]
+            pos += 1
+            dist = ((8 - ((b >> 5) & 7)) << 8) - b2
+            length = b & 0x0F
+            if length == 15:
+                if pos >= n:
+                    break
+                length += blob[pos]
+                pos += 1
+            length += 3
+            if dist <= 0 or dist > len(out):
+                break
+            for _ in range(length):
+                out.append(out[-dist])
+    return bytes(out[:uncomp_size])
+
+
+def unpack_bpl_tex_5bit(blob: bytes, w_words: int, h: int) -> bytes:
+    """Decode ``BPLCHAR`` ``flags == 1`` 5-bit packed palette indices (3 px per uint16)."""
+    total = max(0, w_words * 2 * h)
+    out = bytearray(total)
+    pos = 0
+    o = 0
+    n = len(blob)
+    while o < total and pos + 2 <= n:
+        val = blob[pos] | (blob[pos + 1] << 8)
+        pos += 2
+        out[o] = val & 0x1F
+        if o + 1 < total:
+            out[o + 1] = (val >> 5) & 0x1F
+        if o + 2 < total:
+            out[o + 2] = (val >> 10) & 0x1F
+        o += 3
+    return bytes(out)
+
+
+def unpack_bpl_tex_lzss(blob: bytes, uncomp_size: int) -> bytes:
+    """Decode ``BPLCHAR`` ``flags == 2`` 512-byte ring LZSS (``SLUS_004.22 @ 0x8014E958``)."""
+    if uncomp_size <= 0:
+        return b""
+    ring = bytearray(512)
+    r = 0x01EE
+    out = bytearray()
+    pos = 0
+    n = len(blob)
+    while pos < n and len(out) < uncomp_size:
+        flags = blob[pos]
+        pos += 1
+        for bit in range(8):
+            if pos >= n or len(out) >= uncomp_size:
+                break
+            if flags & (1 << bit):
+                c = blob[pos]
+                pos += 1
+                out.append(c)
+                ring[r] = c
+                r = (r + 1) & 0x1FF
+            else:
+                if pos + 1 >= n:
+                    break
+                b1 = blob[pos]
+                b2 = blob[pos + 1]
+                pos += 2
+                idx = ((b2 & 0xF0) << 4) | b1
+                length = (b2 & 0x0F) + 3
+                for k in range(length):
+                    if len(out) >= uncomp_size:
+                        break
+                    c = ring[(idx + k) & 0x1FF]
+                    out.append(c)
+                    ring[r] = c
+                    r = (r + 1) & 0x1FF
+    return bytes(out)
+
+
+def _decode_bpl_character(
+    char_blob: bytes,
+    sprite_sizes: Sequence[Tuple[int, int]] = SPRITE_SIZES_DEFAULT,
+) -> List[Tuple[int, str, RenderedAnimation]]:
+    """Decode curated battle animations from one decompressed ``BPLCHAR`` character block."""
+    if len(char_blob) < 16:
+        return []
+    off0, off1, off2, off3 = struct.unpack_from("<4I", char_blob, 0)
+    if not (0 < off0 < off1 < off2 < off3 <= len(char_blob)):
+        return []
+
+    t0 = struct.unpack_from("<I", char_blob, off0)[0]
+    if t0 < 4 or (t0 % 4) != 0 or off0 + t0 > off1:
+        return []
+    n_tex = t0 // 4
+    t_offs = struct.unpack_from(f"<{n_tex}I", char_blob, off0)
+
+    p0 = struct.unpack_from("<I", char_blob, off1)[0]
+    if p0 < 4 or off1 + p0 + 64 > off2:
+        return []
+    pal_off = off1 + p0
+    palette = [
+        psx_color_to_rgba(struct.unpack_from("<H", char_blob, pal_off + i * 2)[0])
+        for i in range(32)
+    ]
+
+    a0 = struct.unpack_from("<H", char_blob, off2)[0]
+    if a0 < 2 or (a0 % 2) != 0 or off2 + a0 > off3:
+        return []
+    n_anims = a0 // 2
+    a_offs = struct.unpack_from(f"<{n_anims}H", char_blob, off2)
+
+    max_actions = (len(char_blob) - off3) // 3
+    actions: List[Tuple[int, int, int]] = []
+    for ai in range(max_actions):
+        ti, an, fl = char_blob[off3 + ai * 3 : off3 + ai * 3 + 3]
+        if ti < n_tex and an < n_anims and fl in (0, 1):
+            actions.append((ti, an, fl))
+        else:
+            break
+
+    tex_cache: Dict[int, Tuple[int, int, bytes]] = {}
+
+    def _get_tex(ti: int) -> Optional[Tuple[int, int, bytes]]:
+        if ti in tex_cache:
+            return tex_cache[ti]
+        tp = off0 + t_offs[ti]
+        tnxt = (off0 + t_offs[ti + 1]) if ti + 1 < n_tex else off1
+        if tp + 12 > tnxt:
+            return None
+        w_words, h, tfl, f3 = struct.unpack_from("<HHII", char_blob, tp)
+        if w_words == 0 or h == 0:
+            return None
+        stride = w_words * 2
+        if tfl == 1:
+            pix = unpack_bpl_tex_5bit(char_blob[tp + 8 : tnxt], w_words, h)
+        elif tfl == 2:
+            pix = unpack_bpl_tex_lzss(char_blob[tp + 12 : tnxt], f3)
+        else:
+            pix = char_blob[tp + 8 : tnxt]
+        if len(pix) < stride * h:
+            return None
+        tex_cache[ti] = (stride, h, pix)
+        return tex_cache[ti]
+
+    def _render_action(ti: int, an: int, flip_flag: int) -> Optional[RenderedAnimation]:
+        tex_info = _get_tex(ti)
+        anim = decode_animation(char_blob, off2 + a_offs[an])
+        if tex_info is None or anim is None or not anim.frames:
+            return None
+        stride, tex_h, pix = tex_info
+
+        raw_steps: List[Tuple[int, int]] = []
+        loop_to: Optional[int] = None
+        for delay, fi in anim.steps:
+            if delay >= JUMP_OPCODE:
+                if fi < len(raw_steps):
+                    loop_to = int(fi)
+                break
+            if 0 <= fi < len(anim.frames):
+                raw_steps.append((delay, fi))
+        if not raw_steps:
+            raw_steps = [(8, 0)]
+
+        unique_frames: List[int] = []
+        local_map: Dict[int, int] = {}
+        for _, fi in raw_steps:
+            if fi not in local_map:
+                local_map[fi] = len(unique_frames)
+                unique_frames.append(fi)
+
+        bx0 = by0 = 10**9
+        bx1 = by1 = -10**9
+        for fi in unique_frames:
+            for cell in anim.frames[fi]:
+                cw, ch = sprite_sizes[cell.size & 0x0F]
+                bx0 = min(bx0, cell.x)
+                by0 = min(by0, cell.y)
+                bx1 = max(bx1, cell.x + cw)
+                by1 = max(by1, cell.y + ch)
+        if bx0 >= bx1 or by0 >= by1:
+            return None
+
+        raw_w = bx1 - bx0
+        raw_h = by1 - by0
+        frame_buffers: List[bytearray] = []
+        total_opaque = 0
+        for fi in unique_frames:
+            buf = bytearray(raw_w * raw_h * 4)
+            for cell in anim.frames[fi]:
+                cw, ch = sprite_sizes[cell.size & 0x0F]
+                cflip = bool(cell.size & 0x80)
+                for rr in range(ch):
+                    py = cell.y + rr - by0
+                    if py < 0 or py >= raw_h:
+                        continue
+                    vv = (cell.v + rr) & 0xFF
+                    if vv >= tex_h:
+                        continue
+                    row_base = vv * stride
+                    for cc in range(cw):
+                        px = cell.x + cc - bx0
+                        if px < 0 or px >= raw_w:
+                            continue
+                        step = (cw - 1 - cc) if cflip else cc
+                        uu = (cell.u + step) & 0xFF
+                        if uu >= stride:
+                            continue
+                        cidx = pix[row_base + uu]
+                        if cidx < 32 and palette[cidx][3] > 0:
+                            pr, pg, pb, pa = palette[cidx]
+                            out_off = (py * raw_w + px) * 4
+                            buf[out_off] = pr
+                            buf[out_off + 1] = pg
+                            buf[out_off + 2] = pb
+                            buf[out_off + 3] = pa
+                            total_opaque += 1
+            frame_buffers.append(buf)
+        if total_opaque == 0:
+            return None
+
+        min_x, min_y = raw_w, raw_h
+        max_x, max_y = -1, -1
+        for buf in frame_buffers:
+            mv = memoryview(buf)
+            for y in range(raw_h):
+                rb = y * raw_w * 4
+                for x in range(raw_w):
+                    if mv[rb + x * 4 + 3] != 0:
+                        if x < min_x:
+                            min_x = x
+                        if x > max_x:
+                            max_x = x
+                        if y < min_y:
+                            min_y = y
+                        if y > max_y:
+                            max_y = y
+        if max_x < min_x or max_y < min_y:
+            return None
+
+        fw = max_x - min_x + 1
+        fh = max_y - min_y + 1
+        num_frames = len(frame_buffers)
+        sheet_w = fw * num_frames
+        sheet = bytearray(sheet_w * fh * 4)
+        for fi, buf in enumerate(frame_buffers):
+            for y in range(fh):
+                for x in range(fw):
+                    src_x = (fw - 1 - x) if flip_flag else x
+                    src_off = ((min_y + y) * raw_w + (min_x + src_x)) * 4
+                    dst_off = (y * sheet_w + fi * fw + x) * 4
+                    sheet[dst_off : dst_off + 4] = buf[src_off : src_off + 4]
+
+        steps_out = [
+            [local_map[fi], max(16, int(round((256 if delay == 0 else delay) * TICK_MS)))]
+            for delay, fi in raw_steps
+        ]
+        return RenderedAnimation(
+            width=fw,
+            height=fh,
+            frames=num_frames,
+            steps=steps_out,
+            loop_to=loop_to,
+            png_bytes=encode_png(sheet_w, fh, bytes(sheet)),
+        )
+
+    out_anims: List[Tuple[int, str, RenderedAnimation]] = []
+    seen_pairs: set[Tuple[int, int, int]] = set()
+    for candidates, label in PARTY_ACTION_SPECS:
+        picked_idx: Optional[int] = None
+        for act_idx in candidates:
+            if act_idx < len(actions):
+                picked_idx = act_idx
+                break
+        if picked_idx is None:
+            continue
+        ti, an, fl = actions[picked_idx]
+        sig = (ti, an, fl)
+        if sig in seen_pairs:
+            continue
+        rendered = _render_action(ti, an, fl)
+        if rendered is None:
+            continue
+        seen_pairs.add(sig)
+        out_anims.append((picked_idx, label, rendered))
+    return out_anims
+
+
+def extract_party_sprites(
+    read_fn: Callable[[str], Optional[bytes]],
+    *,
+    sprite_dir: Path,
+    rel_prefix: str,
+    sprite_sizes: Sequence[Tuple[int, int]] = SPRITE_SIZES_DEFAULT,
+) -> Dict[str, Dict[str, Any]]:
+    """Extract playable party battle sprites from ``BIN/BPLCHAR/BPLD*.EMI``."""
+    party_dir = sprite_dir / "party"
+    archive_cache: Dict[str, Optional[Tuple[List[int], bytes]]] = {}
+    party_out: Dict[str, Dict[str, Any]] = {}
+
+    for emi_path, slot_idx, char_id, form_id, form_label, char_name in PARTY_BPLCHAR_SOURCES:
+        if emi_path not in archive_cache:
+            blob = read_fn(emi_path)
+            parsed: Optional[Tuple[List[int], bytes]] = None
+            if blob:
+                comp_payload = None
+                for entry in parse_emi_entries(blob):
+                    if entry.file_type == 1 and entry.addr == 0x8003B800:
+                        comp_payload = blob[entry.offset : entry.offset + entry.size]
+                        break
+                if comp_payload:
+                    dec = decompress_emi_type1(comp_payload)
+                    if len(dec) >= 12:
+                        offs = list(struct.unpack_from("<3I", dec, 0))
+                        if all(0 < o < len(dec) for o in offs) and offs == sorted(offs):
+                            parsed = (offs + [len(dec)], dec)
+            archive_cache[emi_path] = parsed
+
+        cached = archive_cache[emi_path]
+        if cached is None:
+            continue
+        bounds, dec = cached
+        if slot_idx + 1 >= len(bounds):
+            continue
+        char_blob = dec[bounds[slot_idx] : bounds[slot_idx + 1]]
+        anims = _decode_bpl_character(char_blob, sprite_sizes=sprite_sizes)
+        if not anims:
+            continue
+
+        party_dir.mkdir(parents=True, exist_ok=True)
+        form_slug = f"{char_id}_{form_id}" if form_id != "default" else char_id
+        exported_anims: List[Dict[str, Any]] = []
+        for act_idx, label, rendered in anims:
+            png_name = f"{form_slug}_a{act_idx}.png"
+            (party_dir / png_name).write_bytes(rendered.png_bytes)
+            exported_anims.append(
+                {
+                    "slot": act_idx,
+                    "label": label,
+                    "sheet": f"{rel_prefix}/party/{png_name}",
+                    "width": rendered.width,
+                    "height": rendered.height,
+                    "frames": rendered.frames,
+                    "steps": rendered.steps,
+                    "loop_to": rendered.loop_to,
+                }
+            )
+
+        if exported_anims:
+            char_rec = party_out.setdefault(
+                char_id,
+                {
+                    "id": char_id,
+                    "name": char_name,
+                    "default_form": form_id,
+                    "forms": {},
+                },
+            )
+            char_rec["forms"][form_id] = {
+                "id": form_id,
+                "label": form_label,
+                "source": Path(emi_path).name,
+                "default_anim": 0,
+                "animations": exported_anims,
+            }
+
+    return party_out
+
+
 def detect_rom_version(read_file: Callable[[str], Optional[bytes]]) -> str:
     """Detect ``BOF3_1.1`` vs ``BOF3_1.0`` from ``BIN/ETC/FIRST.EMI`` help-table offset."""
     first_blob = read_file("BIN/ETC/FIRST.EMI")
@@ -1045,11 +1458,20 @@ def extract_monster_sprites(
                         "animations": exported_anims,
                     }
 
+        party_out = extract_party_sprites(
+            read_fn,
+            sprite_dir=sprite_dir,
+            rel_prefix=rel_prefix,
+            sprite_sizes=sprite_sizes,
+        )
+
         manifest = {
             "schema_version": SPRITES_SCHEMA_VERSION,
             "rom_version": resolved_ver,
             "monster_count": len(monsters_out),
+            "party_count": len(party_out),
             "monsters": dict(sorted(monsters_out.items())),
+            "party": dict(sorted(party_out.items())),
         }
         manifest_json.write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
@@ -1087,8 +1509,10 @@ def main() -> None:
 
     reg_path = rebuild_seed_registry(args.output_dir)
     total_anims = sum(len(m["animations"]) for m in manifest["monsters"].values())
+    total_party_forms = sum(len(p["forms"]) for p in manifest.get("party", {}).values())
     print(
         f"Extracted {manifest['monster_count']} monsters ({total_anims} animations) "
+        f"and {manifest.get('party_count', 0)} party members ({total_party_forms} forms) "
         f"for {manifest['rom_version']} -> {args.output_dir / 'sprites' / _safe_filename(manifest['rom_version'])}"
     )
     print(f"Updated registry: {reg_path}")

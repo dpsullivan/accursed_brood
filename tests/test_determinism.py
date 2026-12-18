@@ -31,9 +31,11 @@ if str(REPO_ROOT) not in sys.path:
 from genepool.class_assigner import (
     VanillaCharacterSnapshot,
     assign_archetypes,
+    assign_hybrid_archetypes,
     assign_vanilla_role_swap,
 )
 from genepool.companion_wiki import compute_run_id
+from genepool.formations import apply_guarded_formations
 from genepool.genes import assign_dragon_genes, load_dragon_genes_config
 from genepool.growth_compiler import LevelRow
 from genepool.guardrails import (
@@ -68,11 +70,13 @@ FIXTURE_ROM_VERSION = "BOF3_1.1"
 GOLDEN_HASHES: Dict[str, str] = {
     "archetypes": "4ff061d3d70229ca8fb7b0ea340ef2a9bc474c53c403af36688bde295785da13",
     "roleswap": "f5d9d9ed2998645ae8640322c9eba681befcf9b9febedea41a64883abf1ab2a8",
+    "hybrid_classes": "f5816ba782fa8bdf4f736cc1817b801ea7b4cd9e842c0513a2a52e91a4692f70",
     "master_kits": "285a45a7d03b8fc0c8cb0fb887dcbc0ffa57c1ce8c167279197895e7b472ea00",
     "dragon_genes": "39d12b022996d6ef5038b07667d7d15cac1d4f8f37bdafced8c00bf83a506d14",
     "guardrails": "57f7d4e2f20ba5531846bf0562db9e782e1447886cc4180af7b134b0cbdde2d3",
     "tiered_loot": "eae552386a945b1a118ab8edf3a28ab96d801df6cb9987131aa3cd73fc6baf60",
-    "options_share_run_id": "94c77571da18092949bd7798e863e8d7e477c52e486f6f119a00583a35a1c896",
+    "formations": "4a8316ab67cbc6b196fd734508b649ecd8c43b485503a772251c1d97acf36cc5",
+    "options_share_run_id": "0f2f2e07e4101ce64556dc1607253d1dd24484d99029e6e06f6c545b7bce8cf9",
 }
 
 
@@ -405,6 +409,7 @@ def _build_options_share_run_id_payload() -> Dict[str, Any]:
             "master_kits": opts.master_kits,
             "gene_mode": opts.gene_mode,
             "loot_mode": opts.loot_mode,
+            "formation_mode": opts.formation_mode,
             "exp_mult": opts.exp_mult,
             "zenny_mult": opts.zenny_mult,
             "drop_mult": opts.drop_mult,
@@ -514,13 +519,120 @@ def _build_tiered_loot_payload() -> Dict[str, Any]:
     return out
 
 
+@dataclass
+class _DetFormation:
+    filename: str
+    monster_indexes: List[int]
+    appearance_rate: int
+    available_enemies: List[_DetMonster]
+    old_data: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.monster_indexes = list(self.monster_indexes)
+        self.old_data = {
+            "monster_indexes": list(self.monster_indexes),
+            "appearance_rate": self.appearance_rate,
+        }
+
+
+def _build_hybrid_classes_payload() -> Dict[str, Any]:
+    equip_catalog = load_equipment_categories()
+    classes = load_classes(equipment_catalog=equip_catalog)
+    out: Dict[str, Any] = {}
+    for seed in (424242, 1337):
+        assignments = assign_hybrid_archetypes(classes, equip_catalog, random.Random(seed))
+        seed_data: Dict[str, Any] = {}
+        for char_key in PLAYABLE_CHARACTERS:
+            a = assignments[char_key]
+            seed_data[char_key] = {
+                "class_id": a.compiled.definition.id,
+                "primary_id": a.primary_id,
+                "secondary_id": a.secondary_id,
+                "join_level": a.join_level,
+                "normalized_start": {
+                    "stats": dict(a.normalized_start.stats),
+                    "starting_spells": {
+                        k: list(v)
+                        for k, v in a.normalized_start.starting_spells.items()
+                    },
+                },
+                "totals_lv40": dict(a.compiled.totals_lv40),
+                "totals_lv99": dict(a.compiled.totals_lv99),
+                "grades_lv40": dict(a.compiled.grades_lv40),
+                "lv40_rows": [
+                    [r.level, r.hp, r.ap, r.pwr, r.dfn, r.agi, r.intel, r.ability]
+                    for r in a.compiled.rows[:40]
+                ],
+            }
+        out[str(seed)] = seed_data
+    return out
+
+
+def _build_formations_payload() -> Dict[str, Any]:
+    tiers = load_encounter_tiers()
+
+    def _m(idx: int, fn: str, name: str, hp: int, is_boss: bool = False) -> _DetMonster:
+        return _DetMonster(
+            index=idx,
+            name=name,
+            filename=fn,
+            is_boss=is_boss,
+            hp=hp,
+            ap=10,
+            pwr=10,
+            dfn=8,
+            agi=8,
+            intel=6,
+            resistances=[3] * 9,
+            old_data={"hp": hp},
+        )
+
+    early_pool = [
+        _m(0, "AREA022.EMI", "Eye Goo", 18),
+        _m(1, "AREA022.EMI", "Magician", 26),
+        _m(2, "AREA022.EMI", "Puff", 32),
+        _m(3, "AREA022.EMI", "Nue", 350, is_boss=True),
+    ]
+    mid_pool = [
+        _m(0, "AREA086.EMI", "Lizard", 180),
+        _m(1, "AREA086.EMI", "Bolt", 210),
+        _m(2, "AREA086.EMI", "Reaper", 260),
+        _m(3, "AREA086.EMI", "Balio", 1500),
+    ]
+    out: Dict[str, Any] = {}
+    for mode in ("remix", "wild"):
+        forms = [
+            _DetFormation("AREA022.EMI", [0, 1, 255, 255, 255, 255, 255, 255], 40, early_pool),
+            _DetFormation("AREA022.EMI", [3, 255, 255, 255, 255, 255, 255, 255], 0, early_pool),
+            _DetFormation("AREA086.EMI", [0, 1, 2, 255, 255, 255, 255, 255], 32, mid_pool),
+            _DetFormation("AREA086.EMI", [3, 0, 255, 255, 255, 255, 255, 255], 20, mid_pool),
+        ]
+        rep = apply_guarded_formations(
+            forms, mode=mode, rng=random.Random(424242), tiers_config=tiers
+        )
+        out[mode] = {
+            "report": rep.to_dict(),
+            "formations": [
+                {
+                    "filename": f.filename,
+                    "rate": f.appearance_rate,
+                    "indexes": list(f.monster_indexes),
+                }
+                for f in forms
+            ],
+        }
+    return out
+
+
 BUILDERS = {
     "archetypes": _build_archetypes_payload,
     "roleswap": _build_roleswap_payload,
+    "hybrid_classes": _build_hybrid_classes_payload,
     "master_kits": _build_master_kits_payload,
     "dragon_genes": _build_dragon_genes_payload,
     "guardrails": _build_guardrails_payload,
     "tiered_loot": _build_tiered_loot_payload,
+    "formations": _build_formations_payload,
     "options_share_run_id": _build_options_share_run_id_payload,
 }
 
@@ -545,6 +657,9 @@ class TestGoldenSeedDeterminism(unittest.TestCase):
     def test_roleswap_determinism(self) -> None:
         self._assert_golden("roleswap")
 
+    def test_hybrid_classes_determinism(self) -> None:
+        self._assert_golden("hybrid_classes")
+
     def test_master_kits_determinism(self) -> None:
         self._assert_golden("master_kits")
 
@@ -556,6 +671,9 @@ class TestGoldenSeedDeterminism(unittest.TestCase):
 
     def test_tiered_loot_determinism(self) -> None:
         self._assert_golden("tiered_loot")
+
+    def test_formations_determinism(self) -> None:
+        self._assert_golden("formations")
 
     def test_options_share_strings_and_run_ids_determinism(self) -> None:
         self._assert_golden("options_share_run_id")

@@ -18,6 +18,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0] - 2026-12-18
+
+*(Phase 2: Interactive Wiki Upgrades, Asset Extraction & Hybrid Mutations)*
+
+### Added
+
+- **`[Behemoth]`** Interactive **Dragon Gene Combination Matrix** in the Companion Wiki (`data/dragon_forms.json`, `wiki/dragon_forms.js`, `wiki/render.js`, `wiki/app.js`, `tests/test_dragon_forms.py`): adds a live `Form Matrix` tab under `#/genes` (plus `#/dragon-forms` route alias) evaluating all 17 canonical Breath of Fire III Dragon Form transformations against the active Run's `#/checklist` with an `Infinity` gene toggle, `Craftable Now` / `Missing 1 Gene` / `Locked` filters, and missing-gene Inspector Drawer links.
+- **`[Behemoth]`** Equipment & Item Help Text extraction (`genepool/bof3_text.py`, `genepool/companion_wiki.py`, `ITEMS_SCHEMA_VERSION = 2`, `tests/test_bof3_text.py`): extracts `BIN/ETC/FIRST.EMI` help descriptions for Items, Key Items, Weapons, Armor, and Accessories via verified `GAME.EMI` description indices, refreshing stale Vanilla Baselines automatically and rendering item quotes, previews, search hits, and hover tooltips in the Companion Wiki.
+- **`[Behemoth]`** Playable Party Battle Sprites extraction (`genepool/bof3_sprites.py`, `SPRITES_SCHEMA_VERSION = 2`, `tests/test_bof3_sprites.py`): extracts idle sprite sheets for all 6 playable party members across 9 Child/Adult forms (`BIN/BPLCHAR/BPLD*.EMI`) into gitignored `output/sprites/<rom_version>/party/` and displays animated sprites (or clean monogram crests when uncached) in the Overview Party Matrix, Characters roster, Inspector Drawer (with Child/Adult form switching), and Full-Page dossiers.
+- **`[Hybrid]`** **Dual-Class / Spliced Archetypes** (`--class-mode hybrid`, `hybridclasses` / `dualclass` codes in `genepool/class_assigner.py`, `genepool/options.py`, `randomizer.py`, `tests/test_hybrid_classes.py`): pairs distinct Primary (65%) and Secondary (35%) archetypes per character with weapon/equipment category union, interleaved non-duplicate level-up spellbooks honoring PS1's `<= 1` spell-per-level and `<= 10` spells-per-bucket limits, caster `AP`/`INT` viability floors, full `growth_compiler.py` nibble compilation, and Companion Wiki `Primary / Secondary` dual-class badges.
+- **`[Hybrid]`** **Guarded Enemy Formation Shuffling** (`genepool/formations.py`, `--formation-mode vanilla|remix|wild`, `remixformations`/`wildformations`/`vanillaformations` codes, `tests/test_formations.py`): remixes random encounter packs and appearance rates strictly within each `AREAxxx.EMI`'s own local non-boss/non-protected `available_enemies` pool (100% PS1 VRAM-safe), enforcing Early (`<= 4` remix / `<= 5` wild) and Mid/Late (`<= 6` remix / `<= 8` wild) pack caps while preserving `appearance_rate == 0`, bosses, protected encounters/prologue areas, and `easymodo`.
+
+### Changed
+
+- **`[Whelp]`** Removed the legacy `'classes'` alias from `randomizer.py` `codes['archetypes']` so it never substring-collides with `'hybridclasses'`.
+- **`[Whelp]`** Extended `tests/test_determinism.py` with golden seed determinism snapshots for `hybrid_classes` and `formations` while preserving all six Phase 1 golden hashes unchanged.
+
+---
+
 ## [1.3.0] - 2026-12-18
 
 *(Phase 1: CI, Seed Determinism, Progression-Tiered Loot & First-Class QoL)*

@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .formations import VALID_FORMATION_MODES
 from .genes import VALID_GENE_MODES
 from .loot import VALID_LOOT_MODES
 from .presets import PresetSpec, get_preset, load_presets
@@ -38,6 +39,7 @@ GUARDRAIL_CODES: Dict[str, List[str]] = {
 # Carefully chosen to avoid substring overlaps with REWARD_CODES, GUARDRAIL_CODES,
 # and legacy randomizer codes (e.g. 'chaos' must not appear inside a preset alias).
 FEATURE_CODES: Dict[str, List[str]] = {
+    "hybridclasses": ["hybridclasses", "dualclass"],
     "masterkits": ["masterkits"],
     "legacymasters": ["legacymasters"],
     "tieredgenes": ["tieredgenes"],
@@ -46,6 +48,9 @@ FEATURE_CODES: Dict[str, List[str]] = {
     "tieredloot": ["tieredloot"],
     "bleedloot": ["bleedloot"],
     "flatloot": ["flatloot"],
+    "remixformations": ["remixformations"],
+    "wildformations": ["wildformations"],
+    "vanillaformations": ["vanillaformations"],
 }
 
 QOL_CODES: Dict[str, List[str]] = {
@@ -96,6 +101,7 @@ class RunOptions:
     master_kits: bool = False
     gene_mode: str = "flat"
     loot_mode: str = "flat"
+    formation_mode: str = "vanilla"
     crash_guard: bool = True
     tier_clamp: bool = True
     weapon_guard: bool = True
@@ -116,6 +122,7 @@ class RunOptions:
     _master_kits_explicit: bool = False
     _gene_mode_explicit: bool = False
     _loot_mode_explicit: bool = False
+    _formation_mode_explicit: bool = False
     _crash_guard_explicit: bool = False
     _tier_clamp_explicit: bool = False
     _weapon_guard_explicit: bool = False
@@ -174,6 +181,7 @@ def extract_cli_options(
     master_kits = False
     gene_mode = "flat"
     loot_mode = "flat"
+    formation_mode = "vanilla"
     crash_guard = True
     tier_clamp = True
     weapon_guard = True
@@ -195,6 +203,7 @@ def extract_cli_options(
     master_kits_explicit = False
     gene_mode_explicit = False
     loot_mode_explicit = False
+    formation_mode_explicit = False
     crash_guard_explicit = False
     tier_clamp_explicit = False
     weapon_guard_explicit = False
@@ -245,11 +254,12 @@ def extract_cli_options(
             val = _take_value(key).strip().lower()
             if val == "legacy":
                 class_mode = None
-            elif val in ("archetypes", "roleswap"):
+            elif val in ("archetypes", "roleswap", "hybrid"):
                 class_mode = val
             else:
                 raise ValueError(
-                    f"--class-mode must be 'archetypes', 'roleswap', or 'legacy', got {val!r}."
+                    "--class-mode must be 'archetypes', 'roleswap', 'hybrid', or 'legacy', "
+                    f"got {val!r}."
                 )
             class_mode_explicit = True
         elif key == "--master-kits":
@@ -274,6 +284,14 @@ def extract_cli_options(
                 )
             loot_mode = val
             loot_mode_explicit = True
+        elif key == "--formation-mode":
+            val = _take_value(key).strip().lower().replace("-", "_")
+            if val not in VALID_FORMATION_MODES:
+                raise ValueError(
+                    f"--formation-mode must be one of {VALID_FORMATION_MODES}, got {val!r}."
+                )
+            formation_mode = val
+            formation_mode_explicit = True
         elif key == "--tier-clamp":
             tier_clamp = True
             tier_clamp_explicit = True
@@ -345,6 +363,7 @@ def extract_cli_options(
             master_kits=master_kits,
             gene_mode=gene_mode,
             loot_mode=loot_mode,
+            formation_mode=formation_mode,
             crash_guard=crash_guard,
             tier_clamp=tier_clamp,
             weapon_guard=weapon_guard,
@@ -365,6 +384,7 @@ def extract_cli_options(
             _master_kits_explicit=master_kits_explicit,
             _gene_mode_explicit=gene_mode_explicit,
             _loot_mode_explicit=loot_mode_explicit,
+            _formation_mode_explicit=formation_mode_explicit,
             _crash_guard_explicit=crash_guard_explicit,
             _tier_clamp_explicit=tier_clamp_explicit,
             _weapon_guard_explicit=weapon_guard_explicit,
@@ -406,6 +426,7 @@ def resolve_options(
         master_kits = preset_spec.master_kits
         gene_mode = preset_spec.gene_mode
         loot_mode = preset_spec.loot_mode
+        formation_mode = preset_spec.formation_mode
         crash_guard = preset_spec.crash_guard
         tier_clamp = preset_spec.tier_clamp
         weapon_guard = preset_spec.weapon_guard
@@ -422,6 +443,7 @@ def resolve_options(
         master_kits = False
         gene_mode = "flat"
         loot_mode = "flat"
+        formation_mode = "vanilla"
         crash_guard = True
         tier_clamp = True
         weapon_guard = True
@@ -439,7 +461,9 @@ def resolve_options(
         if code in code_set:
             zenny_mult = max(zenny_mult, val)
 
-    if "archetypes" in code_set:
+    if "hybridclasses" in code_set or "dualclass" in code_set:
+        class_mode = "hybrid"
+    elif "archetypes" in code_set:
         class_mode = "archetypes"
     elif "roleswap" in code_set:
         class_mode = "roleswap"
@@ -462,6 +486,13 @@ def resolve_options(
         loot_mode = "tiered_bleed"
     elif "flatloot" in code_set:
         loot_mode = "flat"
+
+    if "wildformations" in code_set:
+        formation_mode = "wild"
+    elif "remixformations" in code_set:
+        formation_mode = "remix"
+    elif "vanillaformations" in code_set:
+        formation_mode = "vanilla"
 
     if "notierclamp" in code_set or "chaos" in code_set:
         tier_clamp = False
@@ -500,6 +531,8 @@ def resolve_options(
         gene_mode = cli_options.gene_mode
     if cli_options._loot_mode_explicit:
         loot_mode = cli_options.loot_mode
+    if cli_options._formation_mode_explicit:
+        formation_mode = cli_options.formation_mode
     if cli_options._crash_guard_explicit:
         crash_guard = cli_options.crash_guard
     if cli_options._tier_clamp_explicit:
@@ -526,6 +559,7 @@ def resolve_options(
         master_kits=master_kits,
         gene_mode=gene_mode,
         loot_mode=loot_mode,
+        formation_mode=formation_mode,
         crash_guard=crash_guard,
         tier_clamp=tier_clamp,
         weapon_guard=weapon_guard,
@@ -546,6 +580,7 @@ def resolve_options(
         _master_kits_explicit=cli_options._master_kits_explicit,
         _gene_mode_explicit=cli_options._gene_mode_explicit,
         _loot_mode_explicit=cli_options._loot_mode_explicit,
+        _formation_mode_explicit=cli_options._formation_mode_explicit,
         _crash_guard_explicit=cli_options._crash_guard_explicit,
         _tier_clamp_explicit=cli_options._tier_clamp_explicit,
         _weapon_guard_explicit=cli_options._weapon_guard_explicit,

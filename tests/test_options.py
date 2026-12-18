@@ -211,6 +211,36 @@ class TestOptionsAndRewards(unittest.TestCase):
         toggled_off, _ = extract_cli_options(["randomizer.py", "--open-wiki", "--no-open-wiki"])
         self.assertFalse(toggled_off.open_wiki)
 
+    def test_hybrid_class_mode_cli_and_codes(self) -> None:
+        opts, rem = extract_cli_options(
+            ["randomizer.py", "rom.bin", "--preset", "standard", "--class-mode", "hybrid"]
+        )
+        self.assertEqual(rem, ["randomizer.py", "rom.bin"])
+        resolved = resolve_options(opts, [])
+        self.assertEqual(resolved.class_mode, "hybrid")
+
+        for code in ("hybridclasses", "dualclass"):
+            by_code = resolve_options(RunOptions(), [code])
+            self.assertEqual(by_code.class_mode, "hybrid")
+
+        with self.assertRaises(ValueError):
+            extract_cli_options(["randomizer.py", "--class-mode", "bogus"])
+
+    def test_formation_mode_cli_and_codes(self) -> None:
+        opts, rem = extract_cli_options(
+            ["randomizer.py", "rom.bin", "--preset", "standard", "--formation-mode", "remix"]
+        )
+        self.assertEqual(rem, ["randomizer.py", "rom.bin"])
+        resolved = resolve_options(opts, [])
+        self.assertEqual(resolved.formation_mode, "remix")
+
+        self.assertEqual(resolve_options(RunOptions(), ["remixformations"]).formation_mode, "remix")
+        self.assertEqual(resolve_options(RunOptions(), ["wildformations"]).formation_mode, "wild")
+        self.assertEqual(resolve_options(RunOptions(), ["vanillaformations"]).formation_mode, "vanilla")
+
+        with self.assertRaises(ValueError):
+            extract_cli_options(["randomizer.py", "--formation-mode", "invalid"])
+
 
 if __name__ == "__main__":
     unittest.main()

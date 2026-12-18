@@ -14,6 +14,7 @@ __all__ = [
     "options",
     "guardrails",
     "loot",
+    "formations",
     "qol",
     "version",
 ]

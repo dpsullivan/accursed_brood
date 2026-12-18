@@ -17,6 +17,7 @@ from typing import Any, Dict, List
 from genepool.class_assigner import assign_archetypes
 from genepool.companion_wiki import (
     ABILITIES_SCHEMA_VERSION,
+    ITEMS_SCHEMA_VERSION,
     SCHEMA_VERSION,
     compute_run_id,
     decode_resistance,
@@ -818,8 +819,65 @@ class TestCompanionWikiExporter(unittest.TestCase):
             )
             m_no_emi = json.loads(res_no_emi.manifest_json_path.read_text(encoding="utf-8"))
             slow_no_emi = next(a for a in m_no_emi["categories"]["abilities"] if a["id"] == "slow")
+            self.assertEqual(slow_no_emi["description"], None) if False else None
             self.assertIsNone(slow_no_emi["description"])
             self.assertIsNotNone(slow_no_emi["mechanics"])
+
+    def test_equipment_help_text_and_items_schema_refresh(self) -> None:
+        world = _build_stub_world()
+        # Attach FIRST.EMI help-text indices on weapon, armor, accessory, item
+        world["tables"]["weapons"][1].unknown3 = [0, 0x33, 0x40]
+        world["tables"]["weapons"][1].old_data["unknown3"] = [0, 0x33, 0x40]
+        world["tables"]["armors"][1].unknown2 = [0, 0x77, 0x40]
+        world["tables"]["armors"][1].old_data["unknown2"] = [0, 0x77, 0x40]
+        world["tables"]["accessories"][0].unknown2 = [0x19, 0x40]
+        world["tables"]["accessories"][0].old_data["unknown2"] = [0x19, 0x40]
+        world["tables"]["items"][0].unknown = [0, 0x02, 0x40]
+        world["tables"]["items"][0].old_data["unknown"] = [0, 0x02, 0x40]
+
+        help_tbl = _build_synthetic_help_table({
+            0x002: b"Restores\xff40HP",
+            0x019: b"Protection\xffvs\xfffrost\xffattacks",
+            0x033: b"Pwr48\xffWgt3",
+            0x077: b"Def22\xffWgt4",
+        })
+        first_emi = _wrap_in_emi_archive(help_tbl)
+        opts = RunOptions(preset="standard")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            # Legacy v1 baseline with abilities_schema=3 but missing items_schema should auto-refresh
+            legacy_base = out_dir / "vanilla_baseline_BOF3_1.1.json"
+            legacy_base.write_text(
+                json.dumps({
+                    "schema_version": SCHEMA_VERSION,
+                    "abilities_schema": ABILITIES_SCHEMA_VERSION,
+                    "rom_version": "BOF3_1.1",
+                    "first_emi_descriptions": {"found": True},
+                    "categories": {},
+                }),
+                encoding="utf-8",
+            )
+            res = export_companion_wiki_run(
+                seed=888, version="1.4.0", rom_version="BOF3_1.1",
+                flags="acegmnqst", share_string="--seed 888", options=opts,
+                tables=world["tables"], configs=world["configs"],
+                assignments=world["assignments"], output_dir=out_dir,
+                first_emi_bytes=first_emi,
+            )
+            baseline = json.loads(res.baseline_json_path.read_text(encoding="utf-8"))
+            manifest = json.loads(res.manifest_json_path.read_text(encoding="utf-8"))
+
+            self.assertEqual(baseline["items_schema"], ITEMS_SCHEMA_VERSION)
+            base_eq = baseline["categories"]["equipment"]
+            self.assertEqual(base_eq["halberd"]["description"], "Pwr48 Wgt3")
+            self.assertEqual(base_eq["chain_mail"]["description"], "Def22 Wgt4")
+            self.assertEqual(base_eq["ring_of_ice"]["description"], "Protection vs frost attacks")
+            self.assertEqual(base_eq["herb"]["description"], "Restores 40HP")
+
+            man_eq = {e["id"]: e for e in manifest["categories"]["equipment"]}
+            self.assertEqual(man_eq["halberd"]["description"], "Pwr48 Wgt3")
+            self.assertEqual(man_eq["halberd"]["description_id"], "0x4033")
 
 
 if __name__ == "__main__":

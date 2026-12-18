@@ -9,7 +9,8 @@ It pairs classic full-game randomization with curated class archetypes, coherent
 ## Highlights
 
 - **Named Presets & Share Strings** — Jump straight into `standard`, `fiesta`, or `chaos` runs, or customize every knob and share a single reproducible CLI string.
-- **Curated Class Modes** — Assign 12 handcrafted **Archetypes** (`archetypes`) or shuffle intact vanilla party kits (**Vanilla Role Swap**, `roleswap`) with properly normalized join-level stats, spells, and equipment permissions.
+- **Curated & Hybrid Class Modes** — Assign 12 handcrafted **Archetypes** (`archetypes`), shuffle intact vanilla party kits (**Vanilla Role Swap**, `roleswap`), or splice Primary (65%) + Secondary (35%) builds in **Hybrid Dual-Class** mode (`hybrid`) with properly normalized join-level stats, interleaved PS1-safe spellbooks, and equipment permissions.
+- **VRAM-Safe Guarded Formations** — Optionally remix random encounter packs and frequencies (`--formation-mode remix|wild`) strictly within each `AREAxxx.EMI`'s own non-boss enemy pool while protecting bosses, scripted fights, and Early-tier pack sizes.
 - **Curated Master Kits** — Replaces scattershot Master stat/skill rolls with thematically coherent kits that fit PS1 menu byte budgets cleanly, guarantee `Backhand` access, and avoid level-up skill collisions.
 - **Progression-Tiered Dragon Genes** — Keep Early/Mid/Late gene pacing intact (`tiered`), allow controlled cross-tier surprises (`tiered_bleed`), or shuffle all 17 locations freely (`flat`).
 - **Anti-Softlock Guardrails** — Three data-driven safety pillars enabled by default:
@@ -108,10 +109,11 @@ Options are merged in precedence order: **built-in defaults < `--preset` < flag-
 | `--seed` | Integer `>= 0` | Random | Set a deterministic RNG seed. |
 | `--randomness` | `0.0`–`1.0` (`--random-degree`) | `0.5` | Override randomization degree. |
 | `--difficulty` | Float `> 0` | `1.0` | Override level-scaled enemy stat multiplier. |
-| `--class-mode` | `archetypes`, `roleswap`, `legacy` | `legacy` | Select curated 12-Archetype assignment, intact Vanilla Role Swap, or legacy randomizer character mutation. |
+| `--class-mode` | `archetypes`, `roleswap`, `hybrid`, `legacy` | `legacy` | Select curated 12-Archetype assignment, intact Vanilla Role Swap, 65/35 Hybrid Dual-Class splicing, or legacy randomizer character mutation. |
 | `--master-kits` / `--no-master-kits` | Boolean | Off | Toggle curated thematic Master Kits (`data/masters.json`). |
 | `--gene-mode` | `flat`, `tiered`, `tiered_bleed` | `flat` | Dragon Gene shuffle mode: unrestricted (`flat`), strict Early/Mid/Late tiers (`tiered`), or tiers with light cross-tier bleed (`tiered_bleed`). |
 | `--loot-mode` | `flat`, `tiered`, `tiered_bleed` | `flat` | Shop and chest progression mode: legacy flat shuffle (`flat`), strict Early/Mid/Late tiers (`tiered`), or tiers with bounded adjacent-tier bleed (`tiered_bleed`). |
+| `--formation-mode` | `vanilla`, `remix`, `wild` | `vanilla` | Enemy formation shuffle mode within each `AREAxxx.EMI`'s local non-boss VRAM pool (`vanilla`, balanced `remix`, or `wild`). |
 | `--fast-text` / `--no-fast-text` | Boolean | *(prompt)* | Non-interactively enable or disable the instant text-speed `.option` ROM patch. |
 | `--fast-faeries` / `--no-fast-faeries` | Boolean | *(prompt)* | Non-interactively enable or disable the fast Faerie Village `.option` ROM patch. |
 | `--blue-mage` / `--no-blue-mage` | Boolean | Off | Make all non-level-up enemy/Master skills examinable (CLI equivalent of `bluemagician`). |
@@ -146,10 +148,11 @@ Codes can be embedded directly inside the `flags` string (or entered at the inte
 | Category | Codes (and Aliases) | Effect |
 | --- | --- | --- |
 | **Presets** | `standardrun`, `fiestarun`, `wildrun` | Activate the `standard`, `fiesta`, or `chaos` preset via flags. |
-| **Classes** | `archetypes` (`classes`), `roleswap` (`vanillaswap`) | Enable Archetypes or Vanilla Role Swap class mode. |
+| **Classes** | `archetypes`, `roleswap` (`vanillaswap`), `hybridclasses` (`dualclass`) | Enable Archetypes, Vanilla Role Swap, or Hybrid Dual-Class mode. |
 | **Masters** | `masterkits`, `legacymasters` | Enable or disable Curated Master Kits. |
 | **Dragon Genes** | `tieredgenes`, `bleedgenes`, `flatgenes` | Select `tiered`, `tiered_bleed`, or `flat` Dragon Gene mode. |
 | **Tiered Loot** | `tieredloot`, `bleedloot`, `flatloot` | Select `tiered`, `tiered_bleed`, or `flat` shop/chest loot mode. |
+| **Formations** | `vanillaformations`, `remixformations`, `wildformations` | Select VRAM-safe `vanilla`, `remix`, or `wild` enemy formations. |
 | **QoL Patches** | `fasttext`, `slowtext`, `fastfaeries`, `slowfaeries` | Enable or disable the Fast Text and Fast Faeries `.option` patches via flags. |
 | **Rewards** | `exp2x`/`xp2x`, `exp3x`/`xp3x`, `exp5x`/`xp5x`, `exp10x`/`xp10x`, `zenny2x`/`z2x`, `zenny3x`/`z3x`, `zenny5x`/`z5x`, `zenny10x`/`z10x`, `turbo10x`/`fast10x` | Apply EXP/Zenny multipliers (`turbo10x` sets both EXP and Zenny to 10×). |
 | **Guardrails** | `notierclamp` (`noclamp`), `noweaponguard` (`noweapguard`), `chaos` (`truechaos`, `noguardrails`) | Relax tier clamping, weapon accessibility, or both. |
@@ -166,7 +169,7 @@ Key Companion Wiki features:
 
 - **Auto-Discovery & Multi-Run Switching** — Switch between all locally generated runs in a single tab, or drag-and-drop / load any external `.json` Seed Manifest (runs without a local Vanilla Baseline open cleanly in Seed-Only Mode).
 - **Spoiler Overview** — At-a-glance Run Telemetry (with one-click copyable Share String), Party & Assigned Classes matrix with Lv40 grades and vanilla stat diffs, Guardrail Highlights, tiered Dragon Genes, and Curated Masters.
-- **10 Compendium Categories** — Masters, Characters & Classes (Active Party + full Classes Catalog), Dragon Genes, Monsters (multi-slot grouping, tier filters, dual-layer stat bars, decoded elemental/status resistances), Abilities (merged ROM slots + reverse cross-links), Equipment & Items, Shops, Manillos, Chests, and Guardrails.
+- **10 Compendium Categories & Dragon Form Matrix** — Masters, Characters & Classes (Active Party with Child/Adult party battle sprites, `Primary / Secondary` dual-class badges, and full Classes Catalog), Dragon Genes (`Locations` + live `#/dragon-forms` Combination Matrix wired to your Checklist), Monsters (multi-slot grouping, animated PSX sprites, tier filters, dual-layer stat bars, decoded elemental/status resistances), Abilities (merged ROM slots, three-layer decoding, reverse cross-links), Equipment & Items (`FIRST.EMI` in-game help descriptions & hover tooltips), Shops, Manillos, Chests, and Guardrails.
 - **Slide-Over Inspector & Full-Page Dossiers** — Inspect any entry without losing scroll/filter state, or expand to a full side-by-side Vanilla vs. Active Run dossier.
 - **Global Command Palette (`Ctrl+K`)** — Instant search across all categories.
 - **Per-Run Checklist (`#/checklist`)** — Track Dragon Genes, Masters & Master Skills, Learnable Monster Skills, and Chests with `localStorage` persistence isolated per run plus JSON export/import backup.

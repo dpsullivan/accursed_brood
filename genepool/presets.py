@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from .formations import VALID_FORMATION_MODES
 from .genes import VALID_GENE_MODES
 from .loot import VALID_LOOT_MODES
 from .schema import DATA_DIR
@@ -40,6 +41,7 @@ class PresetSpec:
     blue_mage: bool = False
     fountain_pen: bool = False
     equip_anything: bool = False
+    formation_mode: str = "vanilla"
 
 
 def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
@@ -50,7 +52,7 @@ def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
         key = str(pid).strip().lower()
         class_mode_raw = praw.get("class_mode")
         class_mode = None if class_mode_raw is None else str(class_mode_raw).strip().lower()
-        if class_mode not in (None, "archetypes", "roleswap"):
+        if class_mode not in (None, "archetypes", "roleswap", "hybrid"):
             raise ValueError(f"Preset {key!r} has invalid class_mode {class_mode!r}.")
         gene_mode = str(praw["gene_mode"]).strip().lower().replace("-", "_")
         if gene_mode not in VALID_GENE_MODES:
@@ -58,6 +60,9 @@ def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
         loot_mode = str(praw.get("loot_mode", "flat")).strip().lower().replace("-", "_")
         if loot_mode not in VALID_LOOT_MODES:
             raise ValueError(f"Preset {key!r} has invalid loot_mode {loot_mode!r}.")
+        formation_mode = str(praw.get("formation_mode", "vanilla")).strip().lower().replace("-", "_")
+        if formation_mode not in VALID_FORMATION_MODES:
+            raise ValueError(f"Preset {key!r} has invalid formation_mode {formation_mode!r}.")
         flags = "".join(sorted(set(str(praw["flags"]).strip().lower())))
         if not flags or any(ch not in ALL_RANDOMIZER_FLAGS for ch in flags):
             raise ValueError(f"Preset {key!r} has invalid flags {flags!r}.")
@@ -95,6 +100,7 @@ def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
             blue_mage=bool(praw.get("blue_mage", False)),
             fountain_pen=bool(praw.get("fountain_pen", False)),
             equip_anything=bool(praw.get("equip_anything", False)),
+            formation_mode=formation_mode,
         )
     if not presets:
         raise ValueError("presets.json defines no presets.")
@@ -213,6 +219,8 @@ def format_share_string(
             tokens.extend(["--gene-mode", options.gene_mode])
         if getattr(options, "loot_mode", "flat") != preset.loot_mode:
             tokens.extend(["--loot-mode", options.loot_mode])
+        if getattr(options, "formation_mode", "vanilla") != preset.formation_mode:
+            tokens.extend(["--formation-mode", options.formation_mode])
         if abs(float(options.exp_mult) - preset.exp_mult) > 1e-6:
             tokens.extend(["--exp-mult", _fmt_float(options.exp_mult)])
         if abs(float(options.zenny_mult) - preset.zenny_mult) > 1e-6:
@@ -252,6 +260,8 @@ def format_share_string(
         tokens.extend(["--gene-mode", options.gene_mode])
     if getattr(options, "loot_mode", "flat") != "flat":
         tokens.extend(["--loot-mode", options.loot_mode])
+    if getattr(options, "formation_mode", "vanilla") != "vanilla":
+        tokens.extend(["--formation-mode", options.formation_mode])
     if abs(float(options.exp_mult) - 1.0) > 1e-6:
         tokens.extend(["--exp-mult", _fmt_float(options.exp_mult)])
     if abs(float(options.zenny_mult) - 1.0) > 1e-6:
