@@ -9,6 +9,7 @@ from genepool.options import (
     FEATURE_CODES,
     GUARDRAIL_CODES,
     PRESET_CODES,
+    QOL_CODES,
     REWARD_CODES,
     RunOptions,
     extract_cli_options,
@@ -31,6 +32,12 @@ class TestPresetsAndShareStrings(unittest.TestCase):
         self.assertEqual(std.class_mode, "archetypes")
         self.assertTrue(std.master_kits)
         self.assertEqual(std.gene_mode, "tiered")
+        self.assertEqual(std.loot_mode, "tiered")
+        self.assertTrue(std.fast_text)
+        self.assertFalse(std.fast_faeries)
+        self.assertFalse(std.blue_mage)
+        self.assertFalse(std.fountain_pen)
+        self.assertFalse(std.equip_anything)
         self.assertTrue(std.crash_guard)
         self.assertTrue(std.tier_clamp)
         self.assertTrue(std.weapon_guard)
@@ -40,6 +47,9 @@ class TestPresetsAndShareStrings(unittest.TestCase):
         self.assertEqual(fiesta.class_mode, "archetypes")
         self.assertTrue(fiesta.master_kits)
         self.assertEqual(fiesta.gene_mode, "tiered_bleed")
+        self.assertEqual(fiesta.loot_mode, "tiered_bleed")
+        self.assertTrue(fiesta.fast_text)
+        self.assertTrue(fiesta.fast_faeries)
         self.assertTrue(fiesta.crash_guard)
         self.assertTrue(fiesta.tier_clamp)
         self.assertTrue(fiesta.weapon_guard)
@@ -50,6 +60,9 @@ class TestPresetsAndShareStrings(unittest.TestCase):
         self.assertIsNone(chaos.class_mode)
         self.assertFalse(chaos.master_kits)
         self.assertEqual(chaos.gene_mode, "flat")
+        self.assertEqual(chaos.loot_mode, "flat")
+        self.assertFalse(chaos.fast_text)
+        self.assertFalse(chaos.fast_faeries)
         self.assertTrue(chaos.crash_guard)  # PS1 stability stays ON by default
         self.assertFalse(chaos.tier_clamp)
         self.assertFalse(chaos.weapon_guard)
@@ -132,21 +145,28 @@ class TestPresetsAndShareStrings(unittest.TestCase):
         cases = [
             (["--preset", "standard", "--seed", "424242"], "acegmnqst", 424242, 0.5, 1.0),
             (
-                ["--preset", "fiesta", "--seed", "777", "--exp-mult", "10", "--zenny-mult", "10", "--class-mode", "roleswap"],
+                ["--preset", "standard", "--seed", "424242", "--no-fast-text", "--blue-mage", "--fountain-pen"],
+                "acegmnqst",
+                424242,
+                0.5,
+                1.0,
+            ),
+            (
+                ["--preset", "fiesta", "--seed", "777", "--exp-mult", "10", "--zenny-mult", "10", "--class-mode", "roleswap", "--loot-mode", "tiered"],
                 "acegmnqst",
                 777,
                 0.5,
                 1.0,
             ),
             (
-                ["--preset", "chaos", "--seed", "999", "--flags", "acemg", "--no-crash-guard", "--master-kits"],
+                ["--preset", "chaos", "--seed", "999", "--flags", "acemg", "--no-crash-guard", "--master-kits", "--fast-text", "--equip-anything"],
                 "acegm",
                 999,
                 0.85,
                 1.0,
             ),
             (
-                ["acemgt", "555", "0.6", "1.1", "--class-mode", "archetypes", "--master-kits", "--gene-mode", "tiered"],
+                ["acemgt", "555", "0.6", "1.1", "--class-mode", "archetypes", "--master-kits", "--gene-mode", "tiered", "--loot-mode", "tiered_bleed", "--fast-text", "--no-fast-faeries"],
                 "acegmt",
                 555,
                 0.6,
@@ -178,12 +198,18 @@ class TestPresetsAndShareStrings(unittest.TestCase):
             self.assertEqual(opts2.class_mode, opts1.class_mode, share)
             self.assertEqual(opts2.master_kits, opts1.master_kits, share)
             self.assertEqual(opts2.gene_mode, opts1.gene_mode, share)
+            self.assertEqual(opts2.loot_mode, opts1.loot_mode, share)
             self.assertEqual(opts2.exp_mult, opts1.exp_mult, share)
             self.assertEqual(opts2.zenny_mult, opts1.zenny_mult, share)
             self.assertEqual(opts2.drop_mult, opts1.drop_mult, share)
             self.assertEqual(opts2.crash_guard, opts1.crash_guard, share)
             self.assertEqual(opts2.tier_clamp, opts1.tier_clamp, share)
             self.assertEqual(opts2.weapon_guard, opts1.weapon_guard, share)
+            self.assertEqual(opts2.fast_text, opts1.fast_text, share)
+            self.assertEqual(opts2.fast_faeries, opts1.fast_faeries, share)
+            self.assertEqual(opts2.blue_mage, opts1.blue_mage, share)
+            self.assertEqual(opts2.fountain_pen, opts1.fountain_pen, share)
+            self.assertEqual(opts2.equip_anything, opts1.equip_anything, share)
             self.assertEqual(argv2[2], exp_flags, share)
             self.assertEqual(int(argv2[3]), exp_seed, share)
             self.assertAlmostEqual(float(argv2[4]), exp_rand, places=5, msg=share)
@@ -205,6 +231,7 @@ class TestPresetsAndShareStrings(unittest.TestCase):
             **REWARD_CODES,
             **GUARDRAIL_CODES,
             **FEATURE_CODES,
+            **QOL_CODES,
             **PRESET_CODES,
         }
         for code_a, aliases_a in combined.items():

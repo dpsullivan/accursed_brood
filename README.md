@@ -71,11 +71,11 @@ python randomizer.py <rom.bin> [flags] [seed] [randomness] [difficulty] [options
 
 Presets are defined in [data/presets.json](data/presets.json) and selected via `--preset <id>` (or their flag-string code equivalents). Any explicit CLI flag overrides the preset default.
 
-| Preset | Flag Code | Flags | Randomness | Difficulty | Class Mode | Master Kits | Gene Mode | Crash / Tier / Weapon Guardrails | EXP / Zenny / Drop |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `standard` | `standardrun` | `acegmnqst` | `0.5` | `1.0` | `archetypes` | On | `tiered` | On / On / On | `1x` / `1x` / `1x` |
-| `fiesta` | `fiestarun` | `acegmnqst` | `0.5` | `1.0` | `archetypes` | On | `tiered_bleed` | On / On / On | `2x` / `2x` / `1x` |
-| `chaos` | `wildrun` | `acegmnqst` | `0.85` | `1.0` | `legacy` | Off | `flat` | On / Off / Off | `1x` / `1x` / `1x` |
+| Preset | Flag Code | Flags | Randomness | Difficulty | Class Mode | Master Kits | Gene Mode | Loot Mode | QoL Patches | Crash / Tier / Weapon Guardrails | EXP / Zenny / Drop |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `standard` | `standardrun` | `acegmnqst` | `0.5` | `1.0` | `archetypes` | On | `tiered` | `tiered` | Fast Text | On / On / On | `1x` / `1x` / `1x` |
+| `fiesta` | `fiestarun` | `acegmnqst` | `0.5` | `1.0` | `archetypes` | On | `tiered_bleed` | `tiered_bleed` | Fast Text + Fast Faeries | On / On / On | `2x` / `2x` / `1x` |
+| `chaos` | `wildrun` | `acegmnqst` | `0.85` | `1.0` | `legacy` | Off | `flat` | `flat` | Off | On / Off / Off | `1x` / `1x` / `1x` |
 
 ---
 
@@ -111,6 +111,12 @@ Options are merged in precedence order: **built-in defaults < `--preset` < flag-
 | `--class-mode` | `archetypes`, `roleswap`, `legacy` | `legacy` | Select curated 12-Archetype assignment, intact Vanilla Role Swap, or legacy randomizer character mutation. |
 | `--master-kits` / `--no-master-kits` | Boolean | Off | Toggle curated thematic Master Kits (`data/masters.json`). |
 | `--gene-mode` | `flat`, `tiered`, `tiered_bleed` | `flat` | Dragon Gene shuffle mode: unrestricted (`flat`), strict Early/Mid/Late tiers (`tiered`), or tiers with light cross-tier bleed (`tiered_bleed`). |
+| `--loot-mode` | `flat`, `tiered`, `tiered_bleed` | `flat` | Shop and chest progression mode: legacy flat shuffle (`flat`), strict Early/Mid/Late tiers (`tiered`), or tiers with bounded adjacent-tier bleed (`tiered_bleed`). |
+| `--fast-text` / `--no-fast-text` | Boolean | *(prompt)* | Non-interactively enable or disable the instant text-speed `.option` ROM patch. |
+| `--fast-faeries` / `--no-fast-faeries` | Boolean | *(prompt)* | Non-interactively enable or disable the fast Faerie Village `.option` ROM patch. |
+| `--blue-mage` / `--no-blue-mage` | Boolean | Off | Make all non-level-up enemy/Master skills examinable (CLI equivalent of `bluemagician`). |
+| `--fountain-pen` / `--no-fountain-pen` | Boolean | Off | Place a Fountain Pen in the early chest near Rei's and Teepo's house (CLI equivalent of `thinkwell`). |
+| `--equip-anything` / `--no-equip-anything` | Boolean | Off | Allow all characters to equip any weapon or armor (CLI equivalent of `equipanything`). |
 | `--exp-mult` | Float `> 0` (`--exp`, `--xp`) | `1.0` | Multiply battle EXP rewards (clamped safely to uint16 max `65000`). |
 | `--zenny-mult` | Float `> 0` (`--zenny`) | `1.0` | Multiply battle Zenny rewards (clamped safely to `65000`). |
 | `--drop-mult` | Float `> 0` (`--drop`) | `1.0` | Scale enemy item drop rate exponents (up to 100%). |
@@ -143,6 +149,8 @@ Codes can be embedded directly inside the `flags` string (or entered at the inte
 | **Classes** | `archetypes` (`classes`), `roleswap` (`vanillaswap`) | Enable Archetypes or Vanilla Role Swap class mode. |
 | **Masters** | `masterkits`, `legacymasters` | Enable or disable Curated Master Kits. |
 | **Dragon Genes** | `tieredgenes`, `bleedgenes`, `flatgenes` | Select `tiered`, `tiered_bleed`, or `flat` Dragon Gene mode. |
+| **Tiered Loot** | `tieredloot`, `bleedloot`, `flatloot` | Select `tiered`, `tiered_bleed`, or `flat` shop/chest loot mode. |
+| **QoL Patches** | `fasttext`, `slowtext`, `fastfaeries`, `slowfaeries` | Enable or disable the Fast Text and Fast Faeries `.option` patches via flags. |
 | **Rewards** | `exp2x`/`xp2x`, `exp3x`/`xp3x`, `exp5x`/`xp5x`, `exp10x`/`xp10x`, `zenny2x`/`z2x`, `zenny3x`/`z3x`, `zenny5x`/`z5x`, `zenny10x`/`z10x`, `turbo10x`/`fast10x` | Apply EXP/Zenny multipliers (`turbo10x` sets both EXP and Zenny to 10×). |
 | **Guardrails** | `notierclamp` (`noclamp`), `noweaponguard` (`noweapguard`), `chaos` (`truechaos`, `noguardrails`) | Relax tier clamping, weapon accessibility, or both. |
 

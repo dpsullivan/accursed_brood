@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .genes import VALID_GENE_MODES
+from .loot import VALID_LOOT_MODES
 from .presets import PresetSpec, get_preset, load_presets
 
 MAX_REWARD_UINT16 = 65000
@@ -42,6 +43,16 @@ FEATURE_CODES: Dict[str, List[str]] = {
     "tieredgenes": ["tieredgenes"],
     "bleedgenes": ["bleedgenes"],
     "flatgenes": ["flatgenes"],
+    "tieredloot": ["tieredloot"],
+    "bleedloot": ["bleedloot"],
+    "flatloot": ["flatloot"],
+}
+
+QOL_CODES: Dict[str, List[str]] = {
+    "fasttext": ["fasttext"],
+    "slowtext": ["slowtext"],
+    "fastfaeries": ["fastfaeries"],
+    "slowfaeries": ["slowfaeries"],
 }
 
 PRESET_CODES: Dict[str, List[str]] = {
@@ -84,9 +95,15 @@ class RunOptions:
     class_mode: Optional[str] = None
     master_kits: bool = False
     gene_mode: str = "flat"
+    loot_mode: str = "flat"
     crash_guard: bool = True
     tier_clamp: bool = True
     weapon_guard: bool = True
+    fast_text: Optional[bool] = None
+    fast_faeries: Optional[bool] = None
+    blue_mage: bool = False
+    fountain_pen: bool = False
+    equip_anything: bool = False
     flags_override: Optional[str] = None
     seed_override: Optional[int] = None
     randomness_override: Optional[float] = None
@@ -98,9 +115,15 @@ class RunOptions:
     _class_mode_explicit: bool = False
     _master_kits_explicit: bool = False
     _gene_mode_explicit: bool = False
+    _loot_mode_explicit: bool = False
     _crash_guard_explicit: bool = False
     _tier_clamp_explicit: bool = False
     _weapon_guard_explicit: bool = False
+    _fast_text_explicit: bool = False
+    _fast_faeries_explicit: bool = False
+    _blue_mage_explicit: bool = False
+    _fountain_pen_explicit: bool = False
+    _equip_anything_explicit: bool = False
 
 
 def _parse_positive_float(flag: str, raw: str) -> float:
@@ -150,9 +173,15 @@ def extract_cli_options(
     class_mode: Optional[str] = None
     master_kits = False
     gene_mode = "flat"
+    loot_mode = "flat"
     crash_guard = True
     tier_clamp = True
     weapon_guard = True
+    fast_text: Optional[bool] = None
+    fast_faeries: Optional[bool] = None
+    blue_mage = False
+    fountain_pen = False
+    equip_anything = False
     flags_override: Optional[str] = None
     seed_override: Optional[int] = None
     randomness_override: Optional[float] = None
@@ -165,9 +194,15 @@ def extract_cli_options(
     class_mode_explicit = False
     master_kits_explicit = False
     gene_mode_explicit = False
+    loot_mode_explicit = False
     crash_guard_explicit = False
     tier_clamp_explicit = False
     weapon_guard_explicit = False
+    fast_text_explicit = False
+    fast_faeries_explicit = False
+    blue_mage_explicit = False
+    fountain_pen_explicit = False
+    equip_anything_explicit = False
 
     remaining: List[str] = []
     i = 0
@@ -231,6 +266,14 @@ def extract_cli_options(
                 )
             gene_mode = val
             gene_mode_explicit = True
+        elif key == "--loot-mode":
+            val = _take_value(key).strip().lower().replace("-", "_")
+            if val not in VALID_LOOT_MODES:
+                raise ValueError(
+                    f"--loot-mode must be one of {VALID_LOOT_MODES}, got {val!r}."
+                )
+            loot_mode = val
+            loot_mode_explicit = True
         elif key == "--tier-clamp":
             tier_clamp = True
             tier_clamp_explicit = True
@@ -254,6 +297,36 @@ def extract_cli_options(
         elif key == "--no-crash-guard":
             crash_guard = False
             crash_guard_explicit = True
+        elif key == "--fast-text":
+            fast_text = True
+            fast_text_explicit = True
+        elif key == "--no-fast-text":
+            fast_text = False
+            fast_text_explicit = True
+        elif key == "--fast-faeries":
+            fast_faeries = True
+            fast_faeries_explicit = True
+        elif key == "--no-fast-faeries":
+            fast_faeries = False
+            fast_faeries_explicit = True
+        elif key == "--blue-mage":
+            blue_mage = True
+            blue_mage_explicit = True
+        elif key == "--no-blue-mage":
+            blue_mage = False
+            blue_mage_explicit = True
+        elif key == "--fountain-pen":
+            fountain_pen = True
+            fountain_pen_explicit = True
+        elif key == "--no-fountain-pen":
+            fountain_pen = False
+            fountain_pen_explicit = True
+        elif key == "--equip-anything":
+            equip_anything = True
+            equip_anything_explicit = True
+        elif key == "--no-equip-anything":
+            equip_anything = False
+            equip_anything_explicit = True
         elif key == "--open-wiki":
             open_wiki = True
         elif key == "--no-open-wiki":
@@ -271,9 +344,15 @@ def extract_cli_options(
             class_mode=class_mode,
             master_kits=master_kits,
             gene_mode=gene_mode,
+            loot_mode=loot_mode,
             crash_guard=crash_guard,
             tier_clamp=tier_clamp,
             weapon_guard=weapon_guard,
+            fast_text=fast_text,
+            fast_faeries=fast_faeries,
+            blue_mage=blue_mage,
+            fountain_pen=fountain_pen,
+            equip_anything=equip_anything,
             flags_override=flags_override,
             seed_override=seed_override,
             randomness_override=randomness_override,
@@ -285,9 +364,15 @@ def extract_cli_options(
             _class_mode_explicit=class_mode_explicit,
             _master_kits_explicit=master_kits_explicit,
             _gene_mode_explicit=gene_mode_explicit,
+            _loot_mode_explicit=loot_mode_explicit,
             _crash_guard_explicit=crash_guard_explicit,
             _tier_clamp_explicit=tier_clamp_explicit,
             _weapon_guard_explicit=weapon_guard_explicit,
+            _fast_text_explicit=fast_text_explicit,
+            _fast_faeries_explicit=fast_faeries_explicit,
+            _blue_mage_explicit=blue_mage_explicit,
+            _fountain_pen_explicit=fountain_pen_explicit,
+            _equip_anything_explicit=equip_anything_explicit,
         ),
         remaining,
     )
@@ -320,9 +405,15 @@ def resolve_options(
         class_mode = preset_spec.class_mode
         master_kits = preset_spec.master_kits
         gene_mode = preset_spec.gene_mode
+        loot_mode = preset_spec.loot_mode
         crash_guard = preset_spec.crash_guard
         tier_clamp = preset_spec.tier_clamp
         weapon_guard = preset_spec.weapon_guard
+        fast_text: Optional[bool] = preset_spec.fast_text
+        fast_faeries: Optional[bool] = preset_spec.fast_faeries
+        blue_mage = preset_spec.blue_mage
+        fountain_pen = preset_spec.fountain_pen
+        equip_anything = preset_spec.equip_anything
     else:
         exp_mult = 1.0
         zenny_mult = 1.0
@@ -330,9 +421,15 @@ def resolve_options(
         class_mode = None
         master_kits = False
         gene_mode = "flat"
+        loot_mode = "flat"
         crash_guard = True
         tier_clamp = True
         weapon_guard = True
+        fast_text = None
+        fast_faeries = None
+        blue_mage = False
+        fountain_pen = False
+        equip_anything = False
 
     # 3. Layer flag-string codes on top of preset defaults
     for code, val in _EXP_CODE_VALUES.items():
@@ -359,10 +456,34 @@ def resolve_options(
     elif "flatgenes" in code_set:
         gene_mode = "flat"
 
+    if "tieredloot" in code_set:
+        loot_mode = "tiered"
+    elif "bleedloot" in code_set:
+        loot_mode = "tiered_bleed"
+    elif "flatloot" in code_set:
+        loot_mode = "flat"
+
     if "notierclamp" in code_set or "chaos" in code_set:
         tier_clamp = False
     if "noweaponguard" in code_set or "chaos" in code_set:
         weapon_guard = False
+
+    if "fasttext" in code_set:
+        fast_text = True
+    elif "slowtext" in code_set:
+        fast_text = False
+
+    if "fastfaeries" in code_set:
+        fast_faeries = True
+    elif "slowfaeries" in code_set:
+        fast_faeries = False
+
+    if "bluemagician" in code_set or "bluemage" in code_set:
+        blue_mage = True
+    if "thinkwell" in code_set:
+        fountain_pen = True
+    if "equipanything" in code_set:
+        equip_anything = True
 
     # 4. Explicit CLI flags always win
     if cli_options._exp_explicit:
@@ -377,12 +498,24 @@ def resolve_options(
         master_kits = cli_options.master_kits
     if cli_options._gene_mode_explicit:
         gene_mode = cli_options.gene_mode
+    if cli_options._loot_mode_explicit:
+        loot_mode = cli_options.loot_mode
     if cli_options._crash_guard_explicit:
         crash_guard = cli_options.crash_guard
     if cli_options._tier_clamp_explicit:
         tier_clamp = cli_options.tier_clamp
     if cli_options._weapon_guard_explicit:
         weapon_guard = cli_options.weapon_guard
+    if cli_options._fast_text_explicit:
+        fast_text = cli_options.fast_text
+    if cli_options._fast_faeries_explicit:
+        fast_faeries = cli_options.fast_faeries
+    if cli_options._blue_mage_explicit:
+        blue_mage = cli_options.blue_mage
+    if cli_options._fountain_pen_explicit:
+        fountain_pen = cli_options.fountain_pen
+    if cli_options._equip_anything_explicit:
+        equip_anything = cli_options.equip_anything
 
     return RunOptions(
         preset=preset_id,
@@ -392,9 +525,15 @@ def resolve_options(
         class_mode=class_mode,
         master_kits=master_kits,
         gene_mode=gene_mode,
+        loot_mode=loot_mode,
         crash_guard=crash_guard,
         tier_clamp=tier_clamp,
         weapon_guard=weapon_guard,
+        fast_text=fast_text,
+        fast_faeries=fast_faeries,
+        blue_mage=blue_mage,
+        fountain_pen=fountain_pen,
+        equip_anything=equip_anything,
         flags_override=cli_options.flags_override,
         seed_override=cli_options.seed_override,
         randomness_override=cli_options.randomness_override,
@@ -406,9 +545,15 @@ def resolve_options(
         _class_mode_explicit=cli_options._class_mode_explicit,
         _master_kits_explicit=cli_options._master_kits_explicit,
         _gene_mode_explicit=cli_options._gene_mode_explicit,
+        _loot_mode_explicit=cli_options._loot_mode_explicit,
         _crash_guard_explicit=cli_options._crash_guard_explicit,
         _tier_clamp_explicit=cli_options._tier_clamp_explicit,
         _weapon_guard_explicit=cli_options._weapon_guard_explicit,
+        _fast_text_explicit=cli_options._fast_text_explicit,
+        _fast_faeries_explicit=cli_options._fast_faeries_explicit,
+        _blue_mage_explicit=cli_options._blue_mage_explicit,
+        _fountain_pen_explicit=cli_options._fountain_pen_explicit,
+        _equip_anything_explicit=cli_options._equip_anything_explicit,
     )
 
 

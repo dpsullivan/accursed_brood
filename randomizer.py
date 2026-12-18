@@ -22,15 +22,20 @@ from genepool.guardrails import (
     filter_enemy_skill_candidates, format_guardrails_spoiler,
     load_crash_blacklist, load_encounter_tiers,
     load_weapon_accessibility_config, sanitize_monster_skills)
+from genepool.loot import (
+    assign_tiered_chests, assign_tiered_shops, build_item_catalog,
+    format_loot_spoiler, load_loot_tiers)
 from genepool.masters import (
     apply_master_kit_assignments, assign_master_kits,
     collect_character_levelup_skill_ids, format_master_kits_spoiler,
     load_master_kits)
 from genepool.options import (
-    FEATURE_CODES, GUARDRAIL_CODES, PRESET_CODES, REWARD_CODES, RunOptions,
+    FEATURE_CODES, GUARDRAIL_CODES, PRESET_CODES, QOL_CODES, REWARD_CODES, RunOptions,
     extract_cli_options, resolve_options, scale_drop_rate_exp, scale_reward)
 from genepool.presets import (
     apply_preset_to_argv, format_share_string, load_presets)
+from genepool.qol import (
+    active_qol_labels, install_non_interactive_patch_hook)
 from genepool.rom_adapter import (
     apply_archetype_assignments, apply_vanilla_swap_assignments,
     capture_vanilla_snapshots)
@@ -52,11 +57,16 @@ MASTER_SPOILER_TEXT = None
 MASTER_ASSIGNMENTS = None
 _MASTER_KITS_APPLIED = False
 _GENES_APPLIED = False
+_SHOPS_LOOT_APPLIED = False
+_CHESTS_LOOT_APPLIED = False
+SHOP_LOOT_REPORT = None
+CHEST_LOOT_REPORT = None
 SHARE_STRING = None
 RUN_OPTIONS = RunOptions()
 CRASH_BLACKLIST = load_crash_blacklist()
 ENCOUNTER_TIERS = load_encounter_tiers()
 WEAPON_ACCESS_CONFIG = load_weapon_accessibility_config()
+LOOT_TIERS_CONFIG = load_loot_tiers()
 MASTER_KITS_CONFIG = load_master_kits()
 DRAGON_GENES_CONFIG = load_dragon_genes_config()
 PRESETS = load_presets()
@@ -69,6 +79,18 @@ def get_run_options():
 
 def get_active_class_mode():
     return get_run_options().class_mode
+
+
+def is_blue_mage_active():
+    return bool(get_run_options().blue_mage)
+
+
+def is_fountain_pen_active():
+    return bool(get_run_options().fountain_pen)
+
+
+def is_equip_anything_active():
+    return bool(get_run_options().equip_anything)
 
 
 def apply_curated_master_kits():
@@ -108,6 +130,62 @@ def apply_tiered_dragon_genes():
     )
     apply_gene_assignments(assignments, GeneObject.every)
     _GENES_APPLIED = True
+
+
+def _build_loot_catalog():
+    return build_item_catalog(
+        ItemObject.every,
+        WeaponObject.every,
+        ArmorObject.every,
+        AccessoryObject.every,
+        LOOT_TIERS_CONFIG,
+    )
+
+
+def apply_tiered_shops():
+    global _SHOPS_LOOT_APPLIED, SHOP_LOOT_REPORT
+    if _SHOPS_LOOT_APPLIED:
+        return
+    opts = get_run_options()
+    if opts.loot_mode == 'flat':
+        return
+    ShopObject.class_reseed('genepool_loot_shops_' + opts.loot_mode)
+    catalog = _build_loot_catalog()
+    SHOP_LOOT_REPORT = assign_tiered_shops(
+        ShopObject.every,
+        catalog,
+        random,
+        mode=opts.loot_mode,
+        config=LOOT_TIERS_CONFIG,
+        item_type_of=ItemMixin.item_type_from_item,
+    )
+    _SHOPS_LOOT_APPLIED = True
+
+
+def apply_tiered_chests():
+    global _CHESTS_LOOT_APPLIED, CHEST_LOOT_REPORT
+    if _CHESTS_LOOT_APPLIED:
+        return
+    opts = get_run_options()
+    if opts.loot_mode == 'flat':
+        return
+    ChestObject.class_reseed('genepool_loot_chests_' + opts.loot_mode)
+    catalog = _build_loot_catalog()
+    protected = (
+        frozenset(LOOT_TIERS_CONFIG.protected_chest_memories)
+        if is_fountain_pen_active()
+        else frozenset()
+    )
+    CHEST_LOOT_REPORT = assign_tiered_chests(
+        ChestObject.every,
+        catalog,
+        random,
+        mode=opts.loot_mode,
+        config=LOOT_TIERS_CONFIG,
+        encounter_tiers=ENCOUNTER_TIERS,
+        protected_memories=protected,
+    )
+    _CHESTS_LOOT_APPLIED = True
 
 
 def apply_curated_class_mode():
@@ -413,7 +491,7 @@ class ItemMixin(NameMixin):
                 assert self.equipability == self.old_data['equipability']
             if self.old_data['equipability'] == 0:
                 self.equipability = 0
-            elif 'equipanything' in get_activated_codes():
+            elif is_equip_anything_active():
                 self.equipability = 0xff
 
         if self.price >= 100:
@@ -759,6 +837,14 @@ class ShopObject(TableObject):
     @classproperty
     def after_order(self):
         return [WeaponObject]
+
+    @classmethod
+    def full_randomize(cls):
+        if get_run_options().loot_mode != 'flat':
+            apply_tiered_shops()
+            cls.randomized = True
+            return
+        super().full_randomize()
 
     def __repr__(self):
         s = 'SHOP {0:0>2X} {1}\n'.format(self.index, self.name)
@@ -1523,6 +1609,14 @@ class ManilloStockObject(TableObject):
 class ChestObject(DupeMixin, AcquireItemMixin):
     flag_description = 'treasure'
 
+    @classmethod
+    def full_randomize(cls):
+        if get_run_options().loot_mode != 'flat':
+            apply_tiered_chests()
+            cls.randomized = True
+            return
+        super().full_randomize()
+
     def __repr__(self):
         if self.item:
             s = 'CHEST {0:0>2X} ({1:0>3}-{2:0>2x}): {3}'.format(
@@ -1575,7 +1669,7 @@ class ChestObject(DupeMixin, AcquireItemMixin):
     def cleanup(self):
         super().cleanup()
 
-        if 'thinkwell' in get_activated_codes() and self.memory == 2:
+        if is_fountain_pen_active() and self.memory == 2:
             self.item_type, self.item_index = 4, 0xf
 
 
@@ -2234,17 +2328,20 @@ def write_spoiler(all_objects):
         presets=PRESETS,
     )
     f.write('Share String: {0}\n'.format(share_str))
+    qol_labels = active_qol_labels(opts)
     f.write(
-        'Options: class_mode={0} | masters={1} | genes={2} | '
-        'EXP={3:g}x | Zenny={4:g}x | Drop={5:g}x | '
-        'Guardrails(crash={6}, tiers={7}, weapons={8})\n'.format(
+        'Options: class_mode={0} | masters={1} | genes={2} | loot={3} | '
+        'EXP={4:g}x | Zenny={5:g}x | Drop={6:g}x | '
+        'Guardrails(crash={7}, tiers={8}, weapons={9}) | QoL={10}\n'.format(
             opts.class_mode or 'legacy',
             'curated' if opts.master_kits else 'legacy',
             opts.gene_mode,
+            opts.loot_mode,
             opts.exp_mult, opts.zenny_mult, opts.drop_mult,
             'ON' if opts.crash_guard else 'OFF',
             'ON' if opts.tier_clamp else 'OFF',
-            'ON' if opts.weapon_guard else 'OFF'))
+            'ON' if opts.weapon_guard else 'OFF',
+            ', '.join(qol_labels) if qol_labels else 'None'))
 
     all_objects = sorted(all_objects, key=lambda x: x.__name__)
     random_degrees = [(o.random_degree**0.5) for o in all_objects]
@@ -2292,6 +2389,8 @@ def write_spoiler(all_objects):
             f.write(str(m) + '\n\n')
 
     f.write('5. SHOPS\n\n')
+    if SHOP_LOOT_REPORT is not None:
+        f.write(format_loot_spoiler(SHOP_LOOT_REPORT) + '\n\n')
     for s in ShopObject.every:
         f.write(str(s) + '\n\n')
 
@@ -2301,6 +2400,8 @@ def write_spoiler(all_objects):
             f.write(str(mso) + '\n\n')
 
     f.write('7. CHESTS\n\n')
+    if CHEST_LOOT_REPORT is not None:
+        f.write(format_loot_spoiler(CHEST_LOOT_REPORT) + '\n\n')
     areas = {c.area_code for c in ChestObject.every}
     for a in sorted(areas):
         chests = [c for c in ChestObject.every if c.area_code == a]
@@ -2380,6 +2481,7 @@ def export_wiki_manifest():
         'master_kits': MASTER_KITS_CONFIG,
         'encounter_tiers': ENCOUNTER_TIERS,
         'weapon_access': WEAPON_ACCESS_CONFIG,
+        'loot_tiers': LOOT_TIERS_CONFIG,
         'equipment_catalog': equip_catalog,
         'classes': load_classes(equipment_catalog=equip_catalog),
         'tblpath': tblpath,
@@ -2566,7 +2668,13 @@ if __name__ == '__main__':
         codes.update(REWARD_CODES)
         codes.update(GUARDRAIL_CODES)
         codes.update(FEATURE_CODES)
+        codes.update(QOL_CODES)
         codes.update(PRESET_CODES)
+
+        import randomtools.tablereader as _tr_mod
+        import randomtools.interface as _if_mod
+        install_non_interactive_patch_hook(_tr_mod, _if_mod, get_options=get_run_options)
+
         run_interface(ALL_OBJECTS, snes=False, codes=codes,
                       custom_degree=True, custom_difficulty=True)
 
@@ -2617,14 +2725,14 @@ if __name__ == '__main__':
                   % (_resolved_opts.exp_mult, _resolved_opts.zenny_mult,
                      _resolved_opts.drop_mult))
 
-        if 'bluemagician' in get_activated_codes():
+        if is_blue_mage_active():
             print('SKILL EXAMINE CODE ACTIVATED')
             activate_blue_magician_code()
 
-        if 'thinkwell' in get_activated_codes():
+        if is_fountain_pen_active():
             print('FOUNTAIN PEN CODE ACTIVATED')
 
-        if 'equipanything' in get_activated_codes():
+        if is_equip_anything_active():
             print('EQUIP ANYTHING CODE ACTIVATED')
 
         if 'easymodo' in get_activated_codes():

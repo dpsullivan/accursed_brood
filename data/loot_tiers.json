@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "_comment": "US Breath of Fire III (SLUS-00422) progression-tiered shop, chest, and item/equipment loot rules (compatible with both BOF3_1.0 and BOF3_1.1).",
+  "tier_order": ["early", "mid", "late"],
+  "modes": {
+    "flat": {
+      "description": "Legacy unconstrained randomtools shop & chest randomization.",
+      "bleed_chance": 0.0,
+      "max_early_bleed_per_shop": 0,
+      "allow_late_in_early": false
+    },
+    "tiered": {
+      "description": "Strict Early/Mid/Late progression tiering for shops and chests.",
+      "bleed_chance": 0.0,
+      "max_early_bleed_per_shop": 0,
+      "allow_late_in_early": false
+    },
+    "tiered_bleed": {
+      "description": "Progression tiering with controlled adjacent-tier bleed (+1 tier surprises, never Late gear in Early).",
+      "bleed_chance": 0.15,
+      "max_early_bleed_per_shop": 1,
+      "allow_late_in_early": false
+    }
+  },
+  "shop_tiers": {
+    "0":  { "name": "Mcneil Weapon/Coffee Shop Item Shop", "tier": "early" },
+    "1":  { "name": "Mcneil Item", "tier": "early" },
+    "2":  { "name": "Wyndia Weapon", "tier": "early" },
+    "3":  { "name": "Wyndia Armor", "tier": "early" },
+    "4":  { "name": "Toshihiro's General Store", "tier": "early" },
+    "5":  { "name": "Wyndia Item", "tier": "early" },
+    "6":  { "name": "Genmel Weapon", "tier": "early" },
+    "7":  { "name": "Genmel Item", "tier": "early" },
+    "8":  { "name": "Momo's Tower Manillo?", "tier": "early" },
+    "9":  { "name": "Plant Crop Store", "tier": "early" },
+    "10": { "name": "Arena Weapon", "tier": "early" },
+    "11": { "name": "Arena Item", "tier": "early" },
+    "12": { "name": "Arena Armor", "tier": "early" },
+    "13": { "name": "Rhapala Weapon", "tier": "mid" },
+    "14": { "name": "Rhapala Item", "tier": "mid" },
+    "15": { "name": "Urkan Tapa Weapon", "tier": "mid" },
+    "16": { "name": "Urkan Tapa Item", "tier": "mid" },
+    "17": { "name": "Faerie Village Weapon (Speed)", "tier": "special", "special_behavior": "faerie_escalation" },
+    "18": { "name": "Faerie Village Weapon (Ability)", "tier": "special", "special_behavior": "faerie_escalation" },
+    "19": { "name": "Faerie Village Item (Speed)", "tier": "special", "special_behavior": "faerie_escalation" },
+    "20": { "name": "Faerie Village Item (Ability)", "tier": "special", "special_behavior": "faerie_escalation" },
+    "21": { "name": "Fareie Village Handyman (Speed)", "tier": "special", "special_behavior": "faerie_escalation" },
+    "22": { "name": "Faerie Village Handyman (Ability)", "tier": "special", "special_behavior": "faerie_escalation" },
+    "23": { "name": "Syn City Weapon", "tier": "mid" },
+    "24": { "name": "Syn City Item", "tier": "mid" },
+    "25": { "name": "Junk Town Weapon", "tier": "mid" },
+    "26": { "name": "Junk Town Item", "tier": "mid" },
+    "27": { "name": "Dauna Mine Item", "tier": "mid" },
+    "28": { "name": "?", "tier": "mid" },
+    "29": { "name": "Kombinat Weapon", "tier": "late" },
+    "30": { "name": "Kombinat Item", "tier": "late" },
+    "31": { "name": "Dragnier", "tier": "late" },
+    "32": { "name": "Caer Xhan Item", "tier": "late" },
+    "33": { "name": "Caer Xhan Weapon", "tier": "late" },
+    "34": { "name": "?", "tier": "late" },
+    "35": { "name": "Parch Weapon", "tier": "mid" },
+    "36": { "name": "Parch Item", "tier": "mid" },
+    "37": { "name": "?", "tier": "mid" },
+    "38": { "name": "Wyndia Bread", "tier": "special", "special_behavior": "preserve" },
+    "39": { "name": "Selkine's", "tier": "special", "special_behavior": "late_pool" }
+  },
+  "protected_shop_items": {
+    "13": [
+      { "item_type": 1, "item_index": 71, "name": "Flame Chrysm" }
+    ]
+  },
+  "item_tier_rules": {
+    "max_item_object_index": 77,
+    "price_thresholds": {
+      "consumable": { "early_max": 150, "mid_max": 500 },
+      "weapon": { "early_max": 2500, "mid_max": 10000 },
+      "armor": { "early_max": 2200, "mid_max": 9500 },
+      "accessory": { "early_max": 1000, "mid_max": 5000 }
+    },
+    "higher_tier_allowlist_consumables": [
+      "Healing Herb",
+      "Vitamin",
+      "Antidote",
+      "Eye Drops",
+      "Panacea",
+      "Skill Ink"
+    ],
+    "overrides_by_name": {
+      "excluded": [
+        "Nothing",
+        "Shaly Seed",
+        "Vinegar",
+        "Horseradish",
+        "Faerie Tiara",
+        "Part A",
+        "Part B",
+        "Part C",
+        "Part D",
+        "Part E",
+        "Part F",
+        "Part G",
+        "Part H"
+      ],
+      "early": [
+        "Skill Ink",
+        "Healing Herb",
+        "Vitamin",
+        "Antidote",
+        "Eye Drops",
+        "Panacea"
+      ],
+      "mid": [
+        "Life Shard",
+        "Magic Shard",
+        "Power Food",
+        "Protein",
+        "Swallow Eye",
+        "Fish-head",
+        "Ginseng",
+        "Ammonia",
+        "MultiVitamin",
+        "Wisdom Seed"
+      ],
+      "late": [
+        "GooKingSword",
+        "Dragon Blade",
+        "Royal Sword",
+        "Holy Avenger",
+        "Rufad'sSpear",
+        "Royal Armor",
+        "Dragon Armor",
+        "Life Armor",
+        "Mist Armor",
+        "Force Armor",
+        "DragonShield",
+        "Dragon Helm",
+        "Spirit Ring",
+        "Ivory Charm",
+        "Shaman'sRing",
+        "Wisdom Fruit",
+        "Moon Tears",
+        "Flower Jewel"
+      ]
+    }
+  },
+  "chest_rules": {
+    "area_tier_overrides": {
+      "0": "early",
+      "7": "early",
+      "21": "mid",
+      "34": "mid",
+      "47": "early",
+      "58": "mid",
+      "86": "mid",
+      "111": "late",
+      "112": "late",
+      "157": "late",
+      "195": "mid"
+    },
+    "protected_chest_memories": [2],
+    "zenny_unit": 40,
+    "max_zenny_index": 255,
+    "zenny_tier_bounds": {
+      "early": [40, 1200],
+      "mid": [800, 4000],
+      "late": [2400, 10200]
+    }
+  }
+}

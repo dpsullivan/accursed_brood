@@ -133,6 +133,16 @@
     var api = ctx.api;
     var opts = run.options || {};
     var guard = opts.guardrails || {};
+    var qol = opts.qol || {};
+    var qolPills = [];
+    if (qol.fast_text === true) qolPills.push('Fast Text');
+    if (qol.fast_faeries === true) qolPills.push('Fast Faeries');
+    if (qol.blue_mage) qolPills.push('Blue Mage');
+    if (qol.fountain_pen) qolPills.push('Fountain Pen');
+    if (qol.equip_anything) qolPills.push('Equip Anything');
+    var qolHtml = qolPills.map(function (lbl) {
+      return '<span class="bc-badge-steel">' + api.esc(lbl) + '</span>';
+    }).join('');
     var cats = run.categories || {};
     var chars = cats.characters || [];
     var masters = (cats.masters || []).filter(function (m) { return !m.restricted; });
@@ -279,12 +289,14 @@
               '<span class="bc-badge-steel">' + api.esc(run.rom_version) + '</span>' +
               '<span class="bc-badge-steel">' + api.esc(run.version) + '</span>' +
               '<span class="bc-badge-lavender">flags: <code>' + api.esc(run.flags || 'none') + '</code></span>' +
+              qolHtml +
               (ctx.isExternal ? '<span class="bc-badge-brass">External JSON</span>' : '') +
             '</div>' +
             '<div class="bc-run-opts">' +
               '<span>Classes: <strong>' + api.esc(opts.class_mode || 'legacy') + '</strong></span>' +
               '<span>Masters: <strong>' + api.esc(opts.masters || 'legacy') + '</strong></span>' +
               '<span>Genes: <strong>' + api.esc(opts.genes || 'flat') + '</strong></span>' +
+              '<span>Loot: <strong>' + api.esc(opts.loot_mode || 'flat') + '</strong></span>' +
               '<span>EXP <strong>' + formatMult(opts.exp_mult) + '</strong> · Zenny <strong>' + formatMult(opts.zenny_mult) + '</strong> · Drop <strong>' + formatMult(opts.drop_mult) + '</strong></span>' +
               '<span>Guardrails: <strong>' + (guard.crash ? 'Crash' : 'No-Crash') + ' / ' + (guard.tiers ? 'Tiers' : 'No-Tiers') + ' / ' + (guard.weapons ? 'Weapons' : 'No-Weapons') + '</strong></span>' +
             '</div>' +

@@ -24,6 +24,7 @@ This document is the living capability ledger for **Accursed Brood**, organized 
 - **ROM Table & Domain Documentation (`v1.0.0`, `v1.1.0`):** Documented verified US PS1 ROM table layouts, offsets, and bitmasks (`docs/rom-tables.md`), updated `tables/struct_ability.txt` and `genepool/inspect_rom.py`, established canonical terminology (`GLOSSARY.md`), and recorded Companion Wiki architecture decisions (`docs/companion-wiki.md`, `docs/adr/`).
 - **Zero-ROM Stdlib Test Suite (`v1.0.0`–`v1.2.0`):** Built a pure-stdlib `unittest` suite under `tests/` covering growth compilation, join normalization, curated master kits, dragon genes, presets, options, guardrails, Companion Wiki exports, ability text decoding, sprite decoding, and version/doc sync.
 - **Versioning & Contributor Workflow (`v1.2.0`):** Established `genepool/version.py` as the single source of truth for 3-part SemVer `VERSION`, introduced `CHANGELOG.md` and Dragon Form track tagging, and documented architecture invariants and PR checklists in `AGENTS.md`.
+- **GitHub Actions CI & Golden Seed Determinism (`v1.3.0`):** Added `.github/workflows/test.yml` (Python 3.8 & 3.12 zero-ROM CI) and `tests/test_determinism.py` SHA-256 golden snapshots for `genepool` pipelines to verify seed compatibility across patch releases.
 
 ---
 
@@ -37,6 +38,8 @@ This document is the living capability ledger for **Accursed Brood**, organized 
 - **Progression-Tiered Dragon Genes (`v1.0.0`):** Added Early/Mid/Late tiered gene shuffling (`tiered`), controlled cross-tier surprises (`tiered_bleed`, keeping core early elements available and `Failure` out of Early), and unrestricted shuffling (`flat`).
 - **Anti-Softlock Guardrails (`v1.0.0`):** Enabled three data-driven safety pillars by default — **Crash Blacklist** (`--crash-guard`), **Encounter Tier Clamping** (`--tier-clamp`), and **Weapon Accessibility** (`--weapon-guard`) — with full intervention reporting in spoiler logs and Seed Manifests.
 - **Pacing & Reward Multipliers (`v1.0.0`):** Added safe uint16-clamped battle EXP (`--exp-mult`), Zenny (`--zenny-mult`), and item drop-rate exponent (`--drop-mult`) scaling, plus flag-string shortcuts (`exp2x`, `zenny2x`, `turbo10x`, etc.).
+- **Progression-Tiered Shops, Chests & Loot (`v1.3.0`):** Added data-driven Early/Mid/Late shop and chest tiering (`genepool/loot.py`, `data/loot_tiers.json`, `--loot-mode flat|tiered|tiered_bleed`) running before `--weapon-guard`, preserving Faerie Village escalation, `Flame Chrysm`, and `uint8`-clamped Zenny chests.
+- **First-Class QoL Flags & Non-Interactive Patch Control (`v1.3.0`):** Promoted `--fast-text`, `--fast-faeries`, `--blue-mage`, `--fountain-pen`, and `--equip-anything` into `RunOptions`, presets, Share Strings, and Companion Wiki Run telemetry, with non-interactive `.option` patch filtering in `genepool/qol.py` keeping `randomtools/` unmodified.
 
 ---
 

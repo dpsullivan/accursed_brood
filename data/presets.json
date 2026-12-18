@@ -12,12 +12,18 @@
       "class_mode": "archetypes",
       "master_kits": true,
       "gene_mode": "tiered",
+      "loot_mode": "tiered",
       "crash_guard": true,
       "tier_clamp": true,
       "weapon_guard": true,
       "exp_mult": 1.0,
       "zenny_mult": 1.0,
-      "drop_mult": 1.0
+      "drop_mult": 1.0,
+      "fast_text": true,
+      "fast_faeries": false,
+      "blue_mage": false,
+      "fountain_pen": false,
+      "equip_anything": false
     },
     "fiesta": {
       "name": "Fiesta",
@@ -28,12 +34,18 @@
       "class_mode": "archetypes",
       "master_kits": true,
       "gene_mode": "tiered_bleed",
+      "loot_mode": "tiered_bleed",
       "crash_guard": true,
       "tier_clamp": true,
       "weapon_guard": true,
       "exp_mult": 2.0,
       "zenny_mult": 2.0,
-      "drop_mult": 1.0
+      "drop_mult": 1.0,
+      "fast_text": true,
+      "fast_faeries": true,
+      "blue_mage": false,
+      "fountain_pen": false,
+      "equip_anything": false
     },
     "chaos": {
       "name": "Chaos",
@@ -44,12 +56,18 @@
       "class_mode": null,
       "master_kits": false,
       "gene_mode": "flat",
+      "loot_mode": "flat",
       "crash_guard": true,
       "tier_clamp": false,
       "weapon_guard": false,
       "exp_mult": 1.0,
       "zenny_mult": 1.0,
-      "drop_mult": 1.0
+      "drop_mult": 1.0,
+      "fast_text": false,
+      "fast_faeries": false,
+      "blue_mage": false,
+      "fountain_pen": false,
+      "equip_anything": false
     }
   }
 }
