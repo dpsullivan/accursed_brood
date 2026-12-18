@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from .genes import VALID_GENE_MODES
+from .loot import VALID_LOOT_MODES
 from .schema import DATA_DIR
 
 DEFAULT_PRESETS_PATH = DATA_DIR / "presets.json"
@@ -27,12 +28,18 @@ class PresetSpec:
     class_mode: Optional[str]
     master_kits: bool
     gene_mode: str
+    loot_mode: str
     crash_guard: bool
     tier_clamp: bool
     weapon_guard: bool
     exp_mult: float
     zenny_mult: float
     drop_mult: float
+    fast_text: bool = False
+    fast_faeries: bool = False
+    blue_mage: bool = False
+    fountain_pen: bool = False
+    equip_anything: bool = False
 
 
 def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
@@ -48,6 +55,9 @@ def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
         gene_mode = str(praw["gene_mode"]).strip().lower().replace("-", "_")
         if gene_mode not in VALID_GENE_MODES:
             raise ValueError(f"Preset {key!r} has invalid gene_mode {gene_mode!r}.")
+        loot_mode = str(praw.get("loot_mode", "flat")).strip().lower().replace("-", "_")
+        if loot_mode not in VALID_LOOT_MODES:
+            raise ValueError(f"Preset {key!r} has invalid loot_mode {loot_mode!r}.")
         flags = "".join(sorted(set(str(praw["flags"]).strip().lower())))
         if not flags or any(ch not in ALL_RANDOMIZER_FLAGS for ch in flags):
             raise ValueError(f"Preset {key!r} has invalid flags {flags!r}.")
@@ -73,12 +83,18 @@ def load_presets(path: Path = DEFAULT_PRESETS_PATH) -> Dict[str, PresetSpec]:
             class_mode=class_mode,
             master_kits=bool(praw["master_kits"]),
             gene_mode=gene_mode,
+            loot_mode=loot_mode,
             crash_guard=bool(praw["crash_guard"]),
             tier_clamp=bool(praw["tier_clamp"]),
             weapon_guard=bool(praw["weapon_guard"]),
             exp_mult=exp_mult,
             zenny_mult=zenny_mult,
             drop_mult=drop_mult,
+            fast_text=bool(praw.get("fast_text", False)),
+            fast_faeries=bool(praw.get("fast_faeries", False)),
+            blue_mage=bool(praw.get("blue_mage", False)),
+            fountain_pen=bool(praw.get("fountain_pen", False)),
+            equip_anything=bool(praw.get("equip_anything", False)),
         )
     if not presets:
         raise ValueError("presets.json defines no presets.")
@@ -195,6 +211,8 @@ def format_share_string(
             tokens.append("--master-kits" if options.master_kits else "--no-master-kits")
         if options.gene_mode != preset.gene_mode:
             tokens.extend(["--gene-mode", options.gene_mode])
+        if getattr(options, "loot_mode", "flat") != preset.loot_mode:
+            tokens.extend(["--loot-mode", options.loot_mode])
         if abs(float(options.exp_mult) - preset.exp_mult) > 1e-6:
             tokens.extend(["--exp-mult", _fmt_float(options.exp_mult)])
         if abs(float(options.zenny_mult) - preset.zenny_mult) > 1e-6:
@@ -207,6 +225,16 @@ def format_share_string(
             tokens.append("--tier-clamp" if options.tier_clamp else "--no-tier-clamp")
         if bool(options.weapon_guard) != preset.weapon_guard:
             tokens.append("--weapon-guard" if options.weapon_guard else "--no-weapon-guard")
+        if getattr(options, "fast_text", None) is not None and bool(options.fast_text) != preset.fast_text:
+            tokens.append("--fast-text" if options.fast_text else "--no-fast-text")
+        if getattr(options, "fast_faeries", None) is not None and bool(options.fast_faeries) != preset.fast_faeries:
+            tokens.append("--fast-faeries" if options.fast_faeries else "--no-fast-faeries")
+        if bool(getattr(options, "blue_mage", False)) != preset.blue_mage:
+            tokens.append("--blue-mage" if options.blue_mage else "--no-blue-mage")
+        if bool(getattr(options, "fountain_pen", False)) != preset.fountain_pen:
+            tokens.append("--fountain-pen" if options.fountain_pen else "--no-fountain-pen")
+        if bool(getattr(options, "equip_anything", False)) != preset.equip_anything:
+            tokens.append("--equip-anything" if options.equip_anything else "--no-equip-anything")
         return " ".join(tokens)
 
     # Non-preset canonical CLI string
@@ -222,6 +250,8 @@ def format_share_string(
         tokens.append("--master-kits")
     if options.gene_mode != "flat":
         tokens.extend(["--gene-mode", options.gene_mode])
+    if getattr(options, "loot_mode", "flat") != "flat":
+        tokens.extend(["--loot-mode", options.loot_mode])
     if abs(float(options.exp_mult) - 1.0) > 1e-6:
         tokens.extend(["--exp-mult", _fmt_float(options.exp_mult)])
     if abs(float(options.zenny_mult) - 1.0) > 1e-6:
@@ -234,4 +264,18 @@ def format_share_string(
         tokens.append("--no-tier-clamp")
     if not options.weapon_guard:
         tokens.append("--no-weapon-guard")
+    if getattr(options, "fast_text", None) is True:
+        tokens.append("--fast-text")
+    elif getattr(options, "fast_text", None) is False:
+        tokens.append("--no-fast-text")
+    if getattr(options, "fast_faeries", None) is True:
+        tokens.append("--fast-faeries")
+    elif getattr(options, "fast_faeries", None) is False:
+        tokens.append("--no-fast-faeries")
+    if bool(getattr(options, "blue_mage", False)):
+        tokens.append("--blue-mage")
+    if bool(getattr(options, "fountain_pen", False)):
+        tokens.append("--fountain-pen")
+    if bool(getattr(options, "equip_anything", False)):
+        tokens.append("--equip-anything")
     return " ".join(tokens)

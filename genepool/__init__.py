@@ -13,5 +13,7 @@ __all__ = [
     "rom_adapter",
     "options",
     "guardrails",
+    "loot",
+    "qol",
     "version",
 ]

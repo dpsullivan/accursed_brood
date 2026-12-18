@@ -7,6 +7,7 @@ import unittest
 from genepool.options import (
     GUARDRAIL_CODES,
     MAX_REWARD_UINT16,
+    QOL_CODES,
     REWARD_CODES,
     RunOptions,
     extract_cli_options,
@@ -78,6 +79,61 @@ class TestOptionsAndRewards(unittest.TestCase):
             extract_cli_options(["randomizer.py", "--zenny-mult", "-2"])
         with self.assertRaises(ValueError):
             extract_cli_options(["randomizer.py", "--class-mode", "invalid"])
+        with self.assertRaises(ValueError):
+            extract_cli_options(["randomizer.py", "--loot-mode", "bogus"])
+
+    def test_loot_mode_cli_and_codes(self) -> None:
+        opts_default, _ = extract_cli_options(["randomizer.py", "rom.bin"])
+        self.assertEqual(opts_default.loot_mode, "flat")
+
+        opts_tiered, rem = extract_cli_options(
+            ["randomizer.py", "rom.bin", "--loot-mode", "tiered"]
+        )
+        self.assertEqual(opts_tiered.loot_mode, "tiered")
+        self.assertEqual(rem, ["randomizer.py", "rom.bin"])
+
+        opts_bleed, _ = extract_cli_options(
+            ["randomizer.py", "--loot-mode=tiered-bleed"]
+        )
+        self.assertEqual(opts_bleed.loot_mode, "tiered_bleed")
+
+        self.assertEqual(resolve_options(RunOptions(), ["tieredloot"]).loot_mode, "tiered")
+        self.assertEqual(resolve_options(RunOptions(), ["bleedloot"]).loot_mode, "tiered_bleed")
+        self.assertEqual(resolve_options(RunOptions(), ["flatloot"]).loot_mode, "flat")
+
+    def test_qol_cli_flags_and_codes(self) -> None:
+        opts_default, _ = extract_cli_options(["randomizer.py", "rom.bin"])
+        self.assertIsNone(opts_default.fast_text)
+        self.assertIsNone(opts_default.fast_faeries)
+        self.assertFalse(opts_default.blue_mage)
+        self.assertFalse(opts_default.fountain_pen)
+        self.assertFalse(opts_default.equip_anything)
+
+        opts_on, rem = extract_cli_options(
+            [
+                "randomizer.py",
+                "rom.bin",
+                "--fast-text",
+                "--no-fast-faeries",
+                "--blue-mage",
+                "--fountain-pen",
+                "--equip-anything",
+            ]
+        )
+        self.assertEqual(rem, ["randomizer.py", "rom.bin"])
+        self.assertTrue(opts_on.fast_text)
+        self.assertFalse(opts_on.fast_faeries)
+        self.assertTrue(opts_on.blue_mage)
+        self.assertTrue(opts_on.fountain_pen)
+        self.assertTrue(opts_on.equip_anything)
+
+        resolved_codes = resolve_options(RunOptions(), ["fasttext", "fastfaeries"])
+        self.assertTrue(resolved_codes.fast_text)
+        self.assertTrue(resolved_codes.fast_faeries)
+        resolved_slow = resolve_options(RunOptions(), ["slowtext", "slowfaeries"])
+        self.assertFalse(resolved_slow.fast_text)
+        self.assertFalse(resolved_slow.fast_faeries)
+        self.assertIn("fasttext", QOL_CODES)
 
     def test_guardrail_override_cli_flags_and_codes(self) -> None:
         # Defaults: all guardrails ON

@@ -486,8 +486,11 @@ class TestCompanionWikiExporter(unittest.TestCase):
             class_mode="archetypes",
             master_kits=True,
             gene_mode="tiered",
+            loot_mode="tiered",
             exp_mult=10.0,
             zenny_mult=10.0,
+            fast_text=True,
+            blue_mage=True,
         )
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -518,6 +521,9 @@ class TestCompanionWikiExporter(unittest.TestCase):
 
             self.assertEqual(manifest["schema_version"], SCHEMA_VERSION)
             self.assertEqual(manifest["rom_version"], "BOF3_1.1")
+            self.assertEqual(manifest["options"]["loot_mode"], "tiered")
+            self.assertTrue(manifest["options"]["qol"]["fast_text"])
+            self.assertTrue(manifest["options"]["qol"]["blue_mage"])
             self.assertEqual(baseline["schema_version"], SCHEMA_VERSION)
             self.assertEqual(baseline["rom_version"], "BOF3_1.1")
 
@@ -604,10 +610,16 @@ class TestCompanionWikiExporter(unittest.TestCase):
         id_a2 = compute_run_id(seed="424242", version="3.2-ab3", rom_version="BOF3_1.1", flags="tsqnmgcea", options=opts_a)
         id_b = compute_run_id(seed=424242, version="3.2-ab3", rom_version="BOF3_1.1", flags="acegmnqst", options=opts_b)
         id_rev10 = compute_run_id(seed=424242, version="3.2-ab3", rom_version="BOF3_1.0", flags="acegmnqst", options=opts_a)
+        opts_tiered_loot = RunOptions(preset="standard", class_mode="archetypes", exp_mult=10.0, loot_mode="tiered")
+        id_tiered_loot = compute_run_id(seed=424242, version="3.2-ab3", rom_version="BOF3_1.1", flags="acegmnqst", options=opts_tiered_loot)
+        opts_qol = RunOptions(preset="standard", class_mode="archetypes", exp_mult=10.0, fast_text=True, blue_mage=True)
+        id_qol = compute_run_id(seed=424242, version="3.2-ab3", rom_version="BOF3_1.1", flags="acegmnqst", options=opts_qol)
 
         self.assertEqual(id_a1, id_a2)
         self.assertNotEqual(id_a1, id_b)
         self.assertNotEqual(id_a1, id_rev10)
+        self.assertNotEqual(id_a1, id_tiered_loot)
+        self.assertNotEqual(id_a1, id_qol)
 
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp)

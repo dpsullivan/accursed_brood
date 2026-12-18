@@ -6,7 +6,7 @@ in ``CHANGELOG.md``, and capability lineages by Dragon Form track live in
 ``genealogy.md``.
 """
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 DRAGON_FORM_TRACKS = (
     "Whelp",

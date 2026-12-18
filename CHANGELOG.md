@@ -18,6 +18,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.3.0] - 2026-12-18
+
+*(Phase 1: CI, Seed Determinism, Progression-Tiered Loot & First-Class QoL)*
+
+### Added
+
+- **`[Whelp]`** GitHub Actions zero-ROM CI workflow (`.github/workflows/test.yml`) running `unittest` across Python 3.8 and 3.12 on pushes and pull requests to `master`.
+- **`[Whelp]`** Zero-ROM Golden Seed Determinism test harness (`tests/test_determinism.py`) verifying SHA-256 stability across class assignment, Lv 1–99 growth compilation, curated Master Kits, Dragon Genes, guardrails, tiered loot, options, Share Strings, and Run IDs.
+- **`[Dragon]`** Progression-tiered shops, chests, and item/equipment loot (`genepool/loot.py`, `data/loot_tiers.json`, `--loot-mode flat|tiered|tiered_bleed`, `tests/test_loot.py`), running prior to `--weapon-guard` (`enforce_weapon_accessibility()`), preserving protected shop/chest entries and Faerie escalation, and clamping Zenny chests within `uint8` bounds (`40Z`–`10200Z`).
+- **`[Dragon]`** First-class QoL flags and non-interactive `.option` patch control (`genepool/qol.py`, `tests/test_qol.py`): promoted `--fast-text`, `--fast-faeries`, `--blue-mage`, `--fountain-pen`, and `--equip-anything` (plus `fasttext`/`slowtext`/`fastfaeries`/`slowfaeries` codes) into `RunOptions`, Share Strings, Companion Wiki Run telemetry/Run IDs, and `randomizer.py` without modifying `randomtools/`.
+
+### Changed
+
+- **`[Dragon]`** Updated `data/presets.json` defaults (`standard`: `loot_mode="tiered"`, `fast_text=true`; `fiesta`: `loot_mode="tiered_bleed"`, `fast_text=true`, `fast_faeries=true`; `chaos`: `loot_mode="flat"`, `fast_text=false`), Companion Wiki Run Telemetry Strip (`wiki/render.js`), and `README.md` CLI/preset reference tables.
+
+---
+
 ## [1.2.0] - 2026-12-17
 
 *(PR #4 `dev-monster-sprites` + versioning & agent housekeeping)*
@@ -64,7 +81,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **`[Whelp]`** Upstream PS1 ROM fixes: `LevelObject` stat-growth nibble packing, join-level `relevel_stats()` off-by-two math, `BaseStatsObject` cleanup, prologue character (`Teepo`/`Whelp`) protection, and Redump Track 2 `.cue` preservation.
 
-[Unreleased]: https://github.com/dpsullivan/accursed_brood/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/dpsullivan/accursed_brood/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/dpsullivan/accursed_brood/releases/tag/v1.3.0
 [1.2.0]: https://github.com/dpsullivan/accursed_brood/releases/tag/v1.2.0
 [1.1.0]: https://github.com/dpsullivan/accursed_brood/releases/tag/v1.1.0
 [1.0.0]: https://github.com/dpsullivan/accursed_brood/releases/tag/v1.0.0

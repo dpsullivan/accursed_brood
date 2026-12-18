@@ -32,6 +32,7 @@ from .guardrails import (
     load_encounter_tiers,
     load_weapon_accessibility_config,
 )
+from .loot import load_loot_tiers
 from .masters import MASTER_STAT_ORDER, RESTRICTED_MASTER_NAMES
 from .schema import (
     CHARACTER_INDEX,
@@ -226,12 +227,18 @@ def compute_run_id(
         "class_mode": getattr(options, "class_mode", None) or "legacy",
         "master_kits": bool(getattr(options, "master_kits", False)),
         "gene_mode": str(getattr(options, "gene_mode", "flat")),
+        "loot_mode": str(getattr(options, "loot_mode", "flat")),
         "exp_mult": round(float(getattr(options, "exp_mult", 1.0)), 6),
         "zenny_mult": round(float(getattr(options, "zenny_mult", 1.0)), 6),
         "drop_mult": round(float(getattr(options, "drop_mult", 1.0)), 6),
         "crash_guard": bool(getattr(options, "crash_guard", True)),
         "tier_clamp": bool(getattr(options, "tier_clamp", True)),
         "weapon_guard": bool(getattr(options, "weapon_guard", True)),
+        "fast_text": getattr(options, "fast_text", None),
+        "fast_faeries": getattr(options, "fast_faeries", None),
+        "blue_mage": bool(getattr(options, "blue_mage", False)),
+        "fountain_pen": bool(getattr(options, "fountain_pen", False)),
+        "equip_anything": bool(getattr(options, "equip_anything", False)),
         "codes": sorted({str(c).strip().lower() for c in activated_codes if str(c).strip()}),
     }
     digest = hashlib.sha256(
@@ -862,6 +869,7 @@ def _extract_shops(
 
     shop_names = _load_shop_names(configs.get("tblpath"))
     weapon_cfg = configs.get("weapon_access") or load_weapon_accessibility_config()
+    loot_cfg = configs.get("loot_tiers") or load_loot_tiers()
     item_lookup = _build_item_lookup(tables, vanilla=vanilla)
 
     # Index guardrail shop notes by (shop_id, item_name_lower)
@@ -876,6 +884,15 @@ def _extract_shops(
     def _shop_tier(shop_idx: int) -> str:
         if shop_idx in weapon_cfg.faerie_shop_ids:
             return "Faerie"
+        spec = loot_cfg.shop_tiers.get(shop_idx)
+        if spec is not None:
+            if spec.special_behavior == "faerie_escalation":
+                return "Faerie"
+            if spec.special_behavior == "late_pool":
+                return "Late"
+            if spec.tier in ("early", "mid", "late"):
+                return spec.tier.title()
+            return "Special"
         if shop_idx in weapon_cfg.early_shops:
             return "Early"
         if shop_idx in weapon_cfg.mid_shops:
@@ -2066,6 +2083,7 @@ def _options_summary(
         "class_mode": getattr(options, "class_mode", None) or "legacy",
         "masters": "curated" if bool(getattr(options, "master_kits", False)) else "legacy",
         "genes": str(getattr(options, "gene_mode", "flat")),
+        "loot_mode": str(getattr(options, "loot_mode", "flat")),
         "random_degree": round(float(random_degree), 4),
         "difficulty": round(float(difficulty), 4),
         "exp_mult": float(getattr(options, "exp_mult", 1.0)),
@@ -2075,6 +2093,13 @@ def _options_summary(
             "crash": bool(getattr(options, "crash_guard", True)),
             "tiers": bool(getattr(options, "tier_clamp", True)),
             "weapons": bool(getattr(options, "weapon_guard", True)),
+        },
+        "qol": {
+            "fast_text": getattr(options, "fast_text", None),
+            "fast_faeries": getattr(options, "fast_faeries", None),
+            "blue_mage": bool(getattr(options, "blue_mage", False)),
+            "fountain_pen": bool(getattr(options, "fountain_pen", False)),
+            "equip_anything": bool(getattr(options, "equip_anything", False)),
         },
         "codes": sorted({str(c).strip().lower() for c in activated_codes if str(c).strip()}),
     }
