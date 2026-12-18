@@ -13,4 +13,5 @@ __all__ = [
     "rom_adapter",
     "options",
     "guardrails",
+    "version",
 ]

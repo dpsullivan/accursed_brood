@@ -189,6 +189,8 @@ python -m unittest discover -s tests
 
 Additional repository documentation:
 
+- [CHANGELOG.md](CHANGELOG.md) — Chronological release history (SemVer + Dragon Form tracks).
+- [genealogy.md](genealogy.md) — Capability ledger organized by Dragon Form tracks (`Whelp`, `Dragon`, `Behemoth`, `Hybrid`, `Kaiser`).
 - [GLOSSARY.md](GLOSSARY.md) — Canonical domain terminology.
 - [docs/companion-wiki.md](docs/companion-wiki.md) — Companion Wiki architecture, data contract, and verification workflow.
 - [docs/rom-tables.md](docs/rom-tables.md) — Verified US PS1 ROM table layouts, offsets, bitmasks, and upstream bug fixes.
